@@ -27,6 +27,38 @@ public class FocusTest {
         assertEquals(105,cam.x);assertEquals(115,cam.y);
     }
 
+    /** 敵方紅框（半徑 12）加上指向 angle 的小箭頭（半徑 17～21）。 */
+    static void enemy(int[] p,int cx,int cy,double angle){
+        for(int i=0;i<360;i++){double a=i*Math.PI/180;p[(int)Math.round(cy+12*Math.sin(a))*W+(int)Math.round(cx+12*Math.cos(a))]=0xffe03030;}
+        for(int r=15;r<=21;r++)for(int w=-2;w<=2;w++){
+            double a=angle+w*(21-r)*0.02;
+            p[(int)Math.round(cy+r*Math.sin(a))*W+(int)Math.round(cx+r*Math.cos(a))]=0xffe03030;
+        }
+    }
+
+    @Test public void arrowHeading(){
+        int[] p=new int[W*H];enemy(p,100,100,Math.PI);   // 朝左
+        double h=Focus.heading(p,m(100,100));
+        assertFalse(Double.isNaN(h));
+        double d=Math.abs(h-Math.PI);assertTrue(""+h,Math.min(d,2*Math.PI-d)<Math.toRadians(20));
+        assertTrue(Focus.facing(p,m(100,100),m(50,105)));
+        assertFalse(Focus.facing(p,m(100,100),m(150,100)));
+        assertTrue(Double.isNaN(Focus.heading(new int[W*H],m(100,100))));
+        // 一整片紅色（塔、龍坑）不算箭頭
+        int[] noisy=new int[W*H];java.util.Arrays.fill(noisy,0xffe03030);
+        assertTrue(Double.isNaN(Focus.heading(noisy,m(100,100))));
+    }
+
+    @Test public void facingEnemyAlertsFromOneFrame(){
+        int[] p=withRing(120,150);enemy(p,180,150,Math.PI);
+        Focus f=new Focus();
+        Focus.Threat t=f.update(List.of(m(180,150)),List.of(),p,1000,null,false,null,-1);
+        assertNotNull(t);assertEquals(0,t.kind);assertEquals(2,t.level);
+        assertTrue(t.text,t.text.startsWith("右方"));
+        int[] q=withRing(120,150);enemy(q,180,150,0);   // 背對我
+        assertNull(new Focus().update(List.of(m(180,150)),List.of(),q,1000,null,false,null,-1));
+    }
+
     @Test public void directions(){
         MapAlerts.Mark me=m(100,100);
         assertEquals("右",Focus.dir(me,m(140,100)));

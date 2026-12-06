@@ -33,7 +33,9 @@ def unique_neighbor(p, options):
 
 
 _ANG = np.arange(16) * np.pi / 8
-_OFFSETS = [(np.rint(r * np.cos(_ANG)).astype(int), np.rint(r * np.sin(_ANG)).astype(int)) for r in range(12, 17)]
+# 2026-12-07 實機截圖量測：自己綠框半徑 11～14、敵方紅框 11～14，紅箭頭在框外 17～23。
+_OFFSETS = [(np.rint(r * np.cos(_ANG)).astype(int), np.rint(r * np.sin(_ANG)).astype(int)) for r in range(10, 16)]
+_ARROW = [(r, k) for r in range(17, 24) for k in range(72)]
 
 
 def self_ring(a):
@@ -51,7 +53,40 @@ def self_ring(a):
             any_r |= green[ys + dy[k], xs + dx[k]]
         hits += any_r
     j, i = np.unravel_index(np.argmax(hits), hits.shape)
-    return (int(xs[j, i]), int(ys[j, i])) if hits[j, i] >= 11 else None
+    return (int(xs[j, i]), int(ys[j, i])) if hits[j, i] >= 10 else None
+
+
+def red_mask(a):
+    b, g, r = (a[:, :, i].astype(int) for i in range(3))
+    return (r >= 48) & (100 * r > 135 * g + 800) & (100 * r > 122 * b + 800)
+
+
+def heading(red, p):
+    """敵方紅框外的小紅箭頭＝他面向的方向（弧度，y 向下）；看不出來回傳 None。"""
+    bins = [0] * 12
+    total = 0
+    h, w = red.shape
+    for r, k in _ARROW:
+        t = k * math.pi / 36
+        x, y = round(p[0] + r * math.cos(t)), round(p[1] + r * math.sin(t))
+        if 0 <= x < w and 0 <= y < h and red[y, x]:
+            bins[k // 6] += 1
+            total += 1
+    if total > 40:
+        return None
+    best, s = max(((i, bins[i] + bins[(i + 1) % 12]) for i in range(12)), key=lambda q: q[1])
+    if s < 8 or s < .7 * total:
+        return None
+    a, b = bins[best], bins[(best + 1) % 12]
+    return ((best + .5) + b / (a + b)) * math.pi / 6
+
+
+def facing(red, p, me):
+    h = heading(red, p)
+    if h is None:
+        return False
+    d = abs(math.atan2(me[1] - p[1], me[0] - p[0]) - h) % (2 * math.pi)
+    return min(d, 2 * math.pi - d) <= math.radians(40)
 
 
 def camera(a):
@@ -84,6 +119,7 @@ class Focus:
         self.me_at = self.prev_at = -1e9
         self.prev, self.older, self.gone = [], [], []
         self.quiet = [0.0] * 5
+        self.prev_red = None
         self.threat = None
         self.enemies = self.allies = 0
 
@@ -133,6 +169,17 @@ class Focus:
             o = unique_neighbor(p1, self.older)
             if o is not None and dist(me, o) - dist(me, p1) >= 2 and (closest is None or d < dist(me, closest)):
                 closest = p
+        red_now = red_mask(a)
+        if closest is None:   # 箭頭朝我：一張畫面就夠；有前一張時還要確定真的有靠近
+            for p in red:
+                d = dist(me, p)
+                if d > NEAR or d < 16 or not facing(red_now, p, me):
+                    continue
+                p1 = unique_neighbor(p, self.prev)
+                if p1 is not None and dist(me, p1) - d < 3:
+                    continue
+                if closest is None or d < dist(me, closest):
+                    closest = p
         if closest is not None:
             near = dist(me, closest) <= CLOSE
             who = label(closest) or '敵人'
@@ -145,7 +192,7 @@ class Focus:
             if not 22 <= d <= NEAR + 20 or any(dist(p, p1) < 30 for p in red) or any(dist(g[0], p1) < 20 for g in self.gone):
                 continue
             o = unique_neighbor(p1, self.older)
-            toward = o is not None and dist(me, o) - d >= 3
+            toward = (o is not None and dist(me, o) - d >= 3) or (self.prev_red is not None and facing(self.prev_red, p1, me))
             jungler = bool(jg and self.prev_at - jg[0] <= 2.5 and dist(jg[1], p1) < 25)
             self.gone.append((p1, t, toward, jungler, label(p1)))
         self.gone = [g for g in self.gone if t - g[1] <= 8 and not any(dist(p, g[0]) < 35 for p in red)]
@@ -171,6 +218,7 @@ class Focus:
             self.quiet[best.kind] = t + 6
         self.threat = best
         self._shift(red, t)
+        self.prev_red = red_now
         return best
 
     def _shift(self, red, t):

@@ -46,22 +46,26 @@ final class Focus {
         return DIRS[(i+8)%8];
     }
 
+    // 2026-12-07 實機截圖量測：自己綠框半徑 11～14、敵方紅框 11～14，紅箭頭在框外 17～23。
+    static final int[][][] RING=new int[16][6][2];
+    static{for(int i=0;i<16;i++)for(int r=10;r<=15;r++){RING[i][r-10][0]=(int)Math.round(r*Math.cos(i*Math.PI/8));RING[i][r-10][1]=(int)Math.round(r*Math.sin(i*Math.PI/8));}}
+
     /** 自己的頭像外圈是綠色框；找最完整的綠圈中心。 */
     static MapAlerts.Mark selfRing(int[] p){
         int W=MapAlerts.W,H=MapAlerts.H,best=0,bx=-1,by=-1;
         for(int y=16;y<H-16;y+=2)for(int x=16;x<W-16;x+=2){
             int hits=0;
             for(int k=0;k<16;k++){
-                if(hits+16-k<11)break;
-                for(int r=12;r<=16;r++){
-                    int[] o=Surprise.offset[k][r-12];
+                if(hits+16-k<10)break;
+                for(int r=10;r<=15;r++){
+                    int[] o=RING[k][r-10];
                     int c=p[(y+o[1])*W+x+o[0]],g=(c>>8)&255;
                     if(g>100&&g>(c&255)*1.5&&g>((c>>16)&255)*1.22){hits++;break;}
                 }
             }
             if(hits>best){best=hits;bx=x;by=y;}
         }
-        return best>=11?new MapAlerts.Mark(bx,by,best):null;
+        return best>=10?new MapAlerts.Mark(bx,by,best):null;
     }
 
     static boolean white(int c){
@@ -80,6 +84,36 @@ final class Focus {
         int w=right-left,h=bottom-top;
         if(w<40||w>150||h<30||h>130)return null;
         return new MapAlerts.Mark((left+right)/2,(top+bottom)/2,0);
+    }
+
+    static boolean red(int c){
+        int r=(c>>16)&255,g=(c>>8)&255,b=c&255;
+        return r>=48&&100*r>135*g+800&&100*r>122*b+800;
+    }
+    /**
+     * 敵方頭像紅框外的小紅箭頭＝他面向的方向（弧度，y 向下）；看不出來回傳 NaN。
+     * 在半徑 17～23 數紅點，分 12 個 30° 扇區：相鄰兩區要佔七成以上、至少 8 點，總數過多（塔、龍坑等雜訊）就放棄。
+     */
+    static double heading(int[] p,MapAlerts.Mark m){
+        int[] bins=new int[12];int total=0;
+        for(int r=17;r<=23;r++)for(int k=0;k<72;k++){
+            double t=k*Math.PI/36;
+            int x=(int)Math.round(m.x+r*Math.cos(t)),y=(int)Math.round(m.y+r*Math.sin(t));
+            if(x<0||y<0||x>=MapAlerts.W||y>=MapAlerts.H||!red(p[y*MapAlerts.W+x]))continue;
+            bins[k/6]++;total++;
+        }
+        if(total>40)return Double.NaN;
+        int best=-1,sum=0;
+        for(int i=0;i<12;i++){int s=bins[i]+bins[(i+1)%12];if(s>sum){sum=s;best=i;}}
+        if(sum<8||sum<.7*total)return Double.NaN;
+        double a=bins[best],b=bins[(best+1)%12];
+        return ((best+.5)+b/(a+b))*Math.PI/6;
+    }
+    /** 箭頭指向我（夾角 40° 內）。 */
+    static boolean facing(int[] p,MapAlerts.Mark m,MapAlerts.Mark me){
+        double h=heading(p,m);if(Double.isNaN(h))return false;
+        double d=Math.abs(Math.atan2(me.y-m.y,me.x-m.x)-h)%(2*Math.PI);
+        return Math.min(d,2*Math.PI-d)<=Math.toRadians(40);
     }
 
     MapAlerts.Mark locate(int[] p,long now){
@@ -129,6 +163,13 @@ final class Focus {
             boolean steady=o!=null&&dist(me,o)-dist(me,p1)>=2;
             if(steady&&(closest==null||d<dist(me,closest))){closest=m;closestPrev=p1;}
         }
+        // 箭頭朝我：只要一張畫面；有前一張時還要確定真的有靠近
+        if(closest==null)for(MapAlerts.Mark m:red){
+            double d=dist(me,m);if(d>NEAR||d<16||!facing(p,m,me))continue;
+            MapAlerts.Mark p1=MapAlerts.uniqueNeighbor(m,prev);
+            if(p1!=null&&dist(me,p1)-d<3)continue;
+            if(closest==null||d<dist(me,closest))closest=m;
+        }
         if(closest!=null){
             String who=label(namer,p,closest),side=dir(me,closest);
             boolean near=dist(me,closest)<=CLOSE;
@@ -136,6 +177,7 @@ final class Focus {
         }
 
         // 規則 B：附近的敵人消失（進霧或草）
+        int[] last=prevPixels;
         for(MapAlerts.Mark p1:prev){
             double d=dist(me,p1);if(d>NEAR+20||d<22)continue;
             boolean still=false;for(MapAlerts.Mark m:red)if(dist(m,p1)<30){still=true;break;}
@@ -143,7 +185,7 @@ final class Focus {
             boolean dup=false;for(Gone g:gone)if(dist(g.at,p1)<20){dup=true;break;}
             if(dup)continue;
             MapAlerts.Mark o=MapAlerts.uniqueNeighbor(p1,older);
-            boolean toward=o!=null&&dist(me,o)-d>=3;
+            boolean toward=(o!=null&&dist(me,o)-d>=3)||(last!=null&&facing(last,p1,me));
             boolean jungler=jg!=null&&jg.seen>=0&&prevAt-jg.seen<=2500&&Math.hypot(jg.x-p1.x,jg.y-p1.y)<25;
             gone.add(new Gone(p1,now,toward,jungler,label(namer,p,p1)));
         }
@@ -179,8 +221,12 @@ final class Focus {
             int myZone=MapAlerts.zone(me);
             if(myZone<=2)for(MapAlerts.Mark m:red)if(MapAlerts.zone(m)==myZone){int row=namer.row(p,m);if(row>=0&&row<5)laneHits[row]++;}
         }
-        threat=best;shift(red,now);return best;
+        threat=best;shift(red,now);
+        if(prevPixels==null||prevPixels.length!=p.length)prevPixels=new int[p.length];
+        System.arraycopy(p,0,prevPixels,0,p.length);
+        return best;
     }
+    int[] prevPixels;
     private void shift(List<MapAlerts.Mark> red,long now){older=prev;prev=new ArrayList<>(red);prevAt=now;}
 
     /** 最常和我同路的敵方列（至少出現 5 次），否則 -1。 */

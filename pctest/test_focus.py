@@ -32,4 +32,18 @@ f=Focus(zone);t=f.update([],[],a,6,jg=(2,(70,108),(60,100)));assert t.kind==2 an
 t=Focus(zone).update([],[],a,6,jg=(2,(70,108),(60,100)),low=True);assert t.level==3 and t.text.startswith('低血量')
 f=Focus(zone);assert f.update([(160,140),(150,180)],[],np.zeros((282,278,3),np.uint8),1) is None
 assert Focus(zone).update([(40,230)],[],ring(25,258),1) is None
+from focus import heading,facing,red_mask
+def enemy(a,cx,cy,ang):
+ for i in range(360):
+  t=i*math.pi/180;a[round(cy+12*math.sin(t)),round(cx+12*math.cos(t))]=(0x30,0x30,0xe0)
+ for r in range(15,22):
+  for w in range(-2,3):
+   t=ang+w*(21-r)*0.02;a[round(cy+r*math.sin(t)),round(cx+r*math.cos(t))]=(0x30,0x30,0xe0)
+a=np.zeros((282,278,3),np.uint8);enemy(a,100,100,math.pi);rm=red_mask(a)
+h=heading(rm,(100,100));assert h is not None and min(abs(h-math.pi),2*math.pi-abs(h-math.pi))<math.radians(20),h
+assert facing(rm,(100,100),(50,105)) and not facing(rm,(100,100),(150,100))
+assert heading(red_mask(np.full((282,278,3),(0x30,0x30,0xe0),np.uint8)),(100,100)) is None
+a=ring(120,150);enemy(a,180,150,math.pi)
+t=Focus(zone).update([(180,150)],[],a,1);assert t and t.kind==0 and t.level==2 and t.text.startswith('右方'),t and t.text
+a=ring(120,150);enemy(a,180,150,0);assert Focus(zone).update([(180,150)],[],a,1) is None
 print('PC focus: all checks passed')
