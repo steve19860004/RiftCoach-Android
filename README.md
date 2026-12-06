@@ -1,4 +1,4 @@
-# 峽谷教練 RiftCoach Android
+# 激鬥峽谷戰術輔助（RiftCoach Android）
 
 [下載最新版 APK（RiftCoach.apk）](https://github.com/steve19860004/RiftCoach-Android/releases/latest/download/RiftCoach.apk) · [更新內容與 SHA-256](https://github.com/steve19860004/RiftCoach-Android/releases/latest) · [教學頁](https://steve19860004.github.io/timeline-macrodroid-guide/riftcoach.html)
 

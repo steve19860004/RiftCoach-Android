@@ -87,7 +87,7 @@ public class ReaderService extends AccessibilityService {
         AccessibilityNodeInfo node=getRootInActiveWindow();if(node==null)return false;
         return "com.riotgames.league.wildrifttw".contentEquals(String.valueOf(node.getPackageName()));
     }
-    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,"峽谷教練無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
+    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
     public void onAccessibilityEvent(AccessibilityEvent event){}
     public void onInterrupt(){hide();}
     /** Records an unexpected failure so 「檢查服務與辨識速度」 can show it instead of failing silently. */
@@ -118,7 +118,7 @@ public class ReaderService extends AccessibilityService {
         WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
-        if(!noCapture&&cfg.getBoolean("locked",false))lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;lp.setTitle("峽谷戰術浮窗");lp.gravity=Gravity.TOP|Gravity.LEFT;
+        if(!noCapture&&cfg.getBoolean("locked",false))lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;lp.setTitle(getString(R.string.app_name));lp.gravity=Gravity.TOP|Gravity.LEFT;
         TextView view=bubble;
         if(noCapture)view.setOnClickListener(v->editTimer());
         SharedPreferences prefs=getSharedPreferences("scan",0);
