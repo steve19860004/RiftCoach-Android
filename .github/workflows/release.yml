@@ -70,7 +70,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "峽谷教練 $TAG" \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "激鬥峽谷戰術輔助 $TAG" \
               --notes "下載 RiftCoach.apk（固定檔名，永遠是最新版）。正式簽章，之後的版本都能直接覆蓋安裝。"
           fi
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

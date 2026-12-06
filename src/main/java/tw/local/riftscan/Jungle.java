@@ -11,7 +11,7 @@ final class Jungle {
  Jungle(Context c){
   try(DataInputStream s=new DataInputStream(c.getResources().openRawResource(R.raw.smite))){
    for(int[] r:refs)for(int i=0;i<675;i++)r[i]=s.readUnsignedByte();
-  }catch(IOException ignored){}
+  }catch(IOException e){android.util.Log.w("RiftCoach","打野重擊樣本載入失敗",e);}
  }
  static double corr(int[] a,int[] b){
   double x=0,y=0,xx=0,yy=0,xy=0,n=a.length;
