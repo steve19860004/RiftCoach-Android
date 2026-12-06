@@ -1,6 +1,8 @@
 # 峽谷教練 RiftCoach Android
 
-主分支為 3.2 測試版，現有正式下載頁維持 3.1。適用台服《激鬥峽谷》。從 Releases 下載 RiftCoach-3.1.apk。本版是測試簽章版本，請核對 SHA-256。
+[下載峽谷教練 v3.2 APK](https://github.com/steve19860004/RiftCoach-Android/releases/download/v3.2/RiftCoach-3.2.apk) · [更新內容與 SHA-256](https://github.com/steve19860004/RiftCoach-Android/releases/tag/v3.2)
+
+適用台服《激鬥峽谷》，支援 Android 11 以上。發行 APK 沿用 v3.1 測試簽章，安裝前請核對 SHA-256。
 
 ## 使用方式
 
