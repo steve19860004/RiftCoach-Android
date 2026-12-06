@@ -23,7 +23,7 @@ class Names implements AutoCloseable {
         close=asset(c,"close_anchor.png");tab=asset(c,"tab_anchor.png");vs=asset(c,"vs.png");
     }
     static Bitmap asset(Context c,String file)throws IOException{try(InputStream in=c.getAssets().open(file)){return BitmapFactory.decodeStream(in);}}
-    static boolean aspect(Bitmap b){return Math.abs((double)b.getWidth()/b.getHeight()-900./409)<.035;}
+    static boolean aspect(Bitmap b){return ScreenLayout.supported(b.getWidth(),b.getHeight());}
     static int gray(int c){return (77*Color.red(c)+150*Color.green(c)+29*Color.blue(c))>>8;}
     static double corr(Bitmap small,Bitmap ref,int x,int y){
         double a=0,b=0,aa=0,bb=0,ab=0;int n=ref.getWidth()*ref.getHeight();
@@ -93,7 +93,7 @@ class Names implements AutoCloseable {
     }
 
     String read(Bitmap im)throws Exception{
-        if(!aspect(im))return "請使用完整橫向記分板截圖（iQOO 15 版面）。";
+        if(!aspect(im))return "請使用完整橫向記分板截圖（支援 4:3 至 3:1）。";
         Bitmap small=Bitmap.createScaledBitmap(im,900,409,true);
         boolean ok=board(small);int who=player(small);if(small!=im)small.recycle();
         if(!ok)return "未確認記分板，請打開完整的雙方列表。";
@@ -160,3 +160,4 @@ class Names implements AutoCloseable {
     }
     public void close(){ocr.close();close.recycle();tab.recycle();vs.recycle();}
 }
+

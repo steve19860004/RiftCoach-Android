@@ -215,7 +215,8 @@ public class ReaderService extends AccessibilityService {
                     long frameAt=requested+(received-requested)/2;
                     Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
                     if(hardware==null){busy=false;return;}
-                    Bitmap im=hardware.copy(Bitmap.Config.ARGB_8888,false);hardware.recycle();
+                    Bitmap source=hardware.copy(Bitmap.Config.ARGB_8888,false);hardware.recycle();
+                    Bitmap im=GameFrame.normalize(source,names);
                     if(!Names.aspect(im)){hide();im.recycle();busy=false;return;}
                     Bitmap small=Bitmap.createScaledBitmap(im,900,409,true);
                     boolean board=names.board(small),hud=names.hud(small);
@@ -281,6 +282,7 @@ public class ReaderService extends AccessibilityService {
     }
     public void onDestroy(){if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
 }
+
 
 
 

@@ -1,0 +1,48 @@
+name: Android
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+      - name: Unit tests and APK
+        run: gradle --no-daemon testDebugUnitTest assembleDebug
+      - name: Test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-tests
+          path: build/reports/tests/testDebugUnitTest/
+      - name: Package debug APK
+        run: |
+          mkdir dist
+          cp build/outputs/apk/debug/*.apk dist/RiftCoach-debug.apk
+          cd dist
+          sha256sum RiftCoach-debug.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RiftCoach-debug-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
