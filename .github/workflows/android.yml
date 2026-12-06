@@ -31,7 +31,7 @@ jobs:
       - name: PC focus rules
         run: |
           python3 -m pip install --quiet numpy
-          python3 -I pctest/test_focus.py pc
+          python3 pctest/test_focus.py pc
       - name: Unit tests and APK
         run: gradle --no-daemon testDebugUnitTest assembleDebug
       - name: Test report
