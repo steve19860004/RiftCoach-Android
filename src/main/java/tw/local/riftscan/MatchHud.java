@@ -104,6 +104,13 @@ class MatchHud {
         return baron>0&&baron<=60?"巴龍坑約 "+baron+" 秒":"";
     }
     String message(long now){return messageAt(current(now));}
+    /** 聚焦模式用的一行倒數。 */
+    String brief(int game){
+        if(game<0)return "";
+        int dragon=until(0,game);String s=dragon>0?"龍 "+time(dragon)+(pitDue[0]>game?"":"（估）"):"";
+        if(pitDue[1]>game)s+=(s.isEmpty()?"":"　")+"巴龍 "+time(pitDue[1]-game);
+        return s;
+    }
     String messageAt(int game){if(game<0)return "大型物件｜等待對局時鐘";
         String[] firstNames={"元素龍","預示者","巴龍","遠古龍"};
         int[] firstTimes={360,360,660,1140};

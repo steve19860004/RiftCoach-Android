@@ -19,7 +19,7 @@ public class Home extends Activity {
         super.onCreate(state);
         ScrollView scroll=new ScrollView(this); LinearLayout p=new LinearLayout(this);
         p.setOrientation(1);p.setPadding(40,64,40,40);scroll.addView(p);setContentView(scroll);
-        label(p,"峽谷教練 3.2",26); Options.add(this,p); Opacity.settings(this,p);
+        label(p,"峽谷教練 3.3",26); Options.add(this,p); Opacity.settings(this,p);
         label(p,"自動擷取時，開記分板停留數秒，關閉後查看提示。復盤根據取樣規則整理，血量、兵線、復活與裝備格皆為估算。打開記分板可更新兩坑倒數及你的英雄。按住浮窗文字即可拖曳，放開會記住位置。",17);
         Button settings=new Button(this);settings.setText("開啟無障礙設定");p.addView(settings);
         settings.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
@@ -40,13 +40,24 @@ public class Home extends Activity {
         side.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("依本局小地圖方向")
             .setSingleChoiceItems(new String[]{"未指定：並列兩側標記","龍坑在上半河道","龍坑在下半河道"},
             getSharedPreferences("scan",0).getInt("dragonSide",0),(dialog,index)->{getSharedPreferences("scan",0).edit().putInt("dragonSide",index).apply();dialog.dismiss();}).show());
+        Button mine=new Button(this);mine.setText("指定我的英雄（記分板沒認出時）");p.addView(mine);
+        mine.setOnClickListener(v->{
+            android.content.SharedPreferences prefs=getSharedPreferences("scan",0);
+            String allyLine="";
+            for(String line:prefs.getString("boardReport","").split("\\n"))if(line.startsWith("我方　"))allyLine=line.substring(3);
+            java.util.ArrayList<String> choices=new java.util.ArrayList<>();choices.add("依記分板反白列");
+            for(String name:allyLine.split("、"))if(!name.isEmpty()&&!name.equals("待確認")&&!choices.contains(name))choices.add(name);
+            if(choices.size()==1){Toast.makeText(this,"請先在本局開啟記分板讀取我方陣容",Toast.LENGTH_SHORT).show();return;}
+            new android.app.AlertDialog.Builder(this).setTitle("我的英雄").setItems(choices.toArray(new String[0]),
+                (dialog,index)->prefs.edit().putString("myHero",index==0?"":choices.get(index)).apply()).show();
+        });
         Button opponent=new Button(this);opponent.setText("指定本局對線對手");p.addView(opponent);
         opponent.setOnClickListener(v->{
             android.content.SharedPreferences prefs=getSharedPreferences("scan",0);
             String report=prefs.getString("boardReport","");
             String enemyLine="";
             for(String line:report.split("\\n"))if(line.startsWith("敵方　"))enemyLine=line.substring(3);
-            java.util.ArrayList<String> choices=new java.util.ArrayList<>();choices.add("依記分板同列提示");
+            java.util.ArrayList<String> choices=new java.util.ArrayList<>();choices.add("自動（聚焦模式看小地圖同路對手，否則用記分板同列）");
             for(String name:enemyLine.split("、"))if(!name.isEmpty()&&!name.equals("待確認")&&!choices.contains(name))choices.add(name);
             if(choices.size()==1){Toast.makeText(this,"請先在本局開啟記分板讀取敵方陣容",Toast.LENGTH_SHORT).show();return;}
             new android.app.AlertDialog.Builder(this).setTitle("實際對線英雄").setItems(choices.toArray(new String[0]),

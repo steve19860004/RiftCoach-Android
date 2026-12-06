@@ -72,7 +72,7 @@ final class MapAlerts {
     }
     private List<Mark> older=new ArrayList<>();
     private long olderAt;
-    private static Mark uniqueNeighbor(Mark mark,List<Mark> options){
+    static Mark uniqueNeighbor(Mark mark,List<Mark> options){
         Mark best=null;double first=Double.POSITIVE_INFINITY,second=first;
         for(Mark other:options){
             double d=Math.sqrt(mark.distance(other));

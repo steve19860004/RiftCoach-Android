@@ -23,6 +23,8 @@ final class Coach {
  }
  final ArrayDeque<Snap> history=new ArrayDeque<>();
  int saved=-100,previous=-100;String key="",shortTip="";long session;
+ /** 聚焦模式時設為「我」在小地圖的位置，戰例改以我為中心。 */
+ MapAlerts.Mark me;
  void clear(){history.clear();previous=-100;shortTip="";}
  static String match(SQLiteDatabase d,long session,String hero,String phase,int a,int e,int swing){
   if(hero.isEmpty()||hero.contains("待確認"))return "英雄待確認。下局開啟記分板，或在戰例中補填英雄。";
@@ -44,14 +46,17 @@ final class Coach {
   }
   Snap s=new Snap();s.t=t;s.friends=m.localFriends;s.foes=m.localFoes;
   if(s.friends.size()>5||s.foes.size()>5){shortTip="";return;}
-  boolean pit=m.pitSide!=0&&m.pitLeft>0&&m.pitLeft<=60;
+  boolean pit=m.pitSide!=0&&m.pitLeft>0&&m.pitLeft<=60&&(me==null||DragonPlan.near(me,m.pitSide));
   int max=-1;String area="";
   if(pit){s.x=s.y=m.pitSide==1?89:190;area=m.pitSide==1?"上坑":"下坑";}
+  else if(me!=null){s.x=me.x;s.y=me.y;area=MapAlerts.ZONES[MapAlerts.zone(me)];}
   else for(MapAlerts.Mark pt:s.foes){
    int x=s.x,y=s.y;s.x=pt.x;s.y=pt.y;int score=s.count(s.friends)+s.count(s.foes);
    if(score>max){max=score;area=MapAlerts.ZONES[MapAlerts.zone(pt)];}else{s.x=x;s.y=y;}
   }
   s.a=s.count(s.friends);s.e=s.count(s.foes);
+  if(me!=null)for(MapAlerts.Mark f:s.friends)if(f.distance(me)<=144&&Math.hypot(f.x-s.x,f.y-s.y)<60)s.a--;
+  s.a=Math.max(0,s.a);
   if(p.getBoolean("maps30",true))s.pixels=pixels.clone();
   while(!history.isEmpty()&&t-history.peekFirst().t>31)history.removeFirst();
   Snap past=null;for(Snap h:history)if(t-h.t>=6&&t-h.t<=12)past=h;

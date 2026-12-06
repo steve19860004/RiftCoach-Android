@@ -5,6 +5,8 @@ import java.io.*;
 final class Jungle {
  final int[][] refs=new int[2][675];
  int[][] faces;
+ /** 記分板敵方 5 列頭像（不論有沒有找到重擊），聚焦模式用來叫出接近你的是誰。 */
+ int[][] enemyFaces;
  Field field=new Field(); boolean nearPit; int side; int row=-1,zone=-1,prior=-1;
  long at;
  String label="";
@@ -26,6 +28,20 @@ final class Jungle {
   }return r;
  }
  void clear(){faces=null;row=zone=prior=-1;label="";}
+ void newMatch(){clear();enemyFaces=null;}
+ /** 小地圖上的敵方頭像對應記分板第幾列；認不出回傳 -1。 */
+ int who(int[] p,MapAlerts.Mark m){
+  int[][] all=enemyFaces;if(all==null)return -1;
+  if(m.x<10||m.y<10||m.x>=MapAlerts.W-10||m.y>=MapAlerts.H-10)return -1;
+  double[] best=new double[5];
+  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+   int[] q=patch(p,MapAlerts.W,m.x+x,m.y+y,1);
+   for(int i=0;i<5;i++)best[i]=Math.max(best[i],corr(q,all[i]));
+  }
+  int top=0;for(int i=1;i<5;i++)if(best[i]>best[top])top=i;
+  double second=0;for(int i=0;i<5;i++)if(i!=top)second=Math.max(second,best[i]);
+  return best[top]>.68&&best[top]>second+.12?top:-1;
+ }
  void board(Bitmap im,String report){
   Bitmap b=Bitmap.createScaledBitmap(im,1100,500,true);
   int[] p=new int[550000];b.getPixels(p,0,1100,0,0,1100,500);if(b!=im)b.recycle();
@@ -37,9 +53,10 @@ final class Jungle {
     int[] q=patch(p,1100,552+dx,y+off+dy,1);
     for(int[] r:refs)best=Math.max(best,corr(q,r));
    }
-   if(best>.82){if(found!=-1){clear();label="多人重擊，打野待確認";return;}found=i;}
+   if(best>.82){if(found!=-1)found=-2;else if(found==-1)found=i;}
   }
-  clear();if(found<0){label="重擊待確認";return;}
+  if(found==-2){clear();enemyFaces=all;label="多人重擊，打野待確認";return;}
+  clear();enemyFaces=all;if(found<0){label="重擊待確認";return;}
   row=found;faces=all;String hero="待確認";
   for(String line:report.split("\n"))if(line.startsWith("敵方　")){
    String[] names=line.substring(3).split("、");if(names.length>row)hero=names[row];

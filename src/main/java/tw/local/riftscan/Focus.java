@@ -1,0 +1,216 @@
+package tw.local.riftscan;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 聚焦模式：只判斷「我的英雄」會不會被突襲。
+ * 座標都在 278 x 282 的小地圖上；不依賴 Android 類別，方便單元測試。
+ */
+final class Focus {
+    static final int NEAR=85,CLOSE=55,BASE_SKIP=7;
+    static final String[] DIRS={"右","右下","下","左下","左","左上","上","右上"};
+
+    static final class Threat {
+        final int level,kind;final String text,voice;boolean speak;
+        Threat(int level,int kind,String text,String voice){this.level=level;this.kind=kind;this.text=text;this.voice=voice;}
+    }
+    static final class Gone {
+        final MapAlerts.Mark at;final long since;final boolean toward,jungler;final String name;
+        Gone(MapAlerts.Mark at,long since,boolean toward,boolean jungler,String name){this.at=at;this.since=since;this.toward=toward;this.jungler=jungler;this.name=name;}
+    }
+    /** 依小地圖頭像辨認是記分板敵方第幾列；認不出回傳 -1。 */
+    interface Namer { int row(int[] pixels,MapAlerts.Mark m); }
+
+    MapAlerts.Mark me;
+    boolean ring;
+    long meAt=-100000,prevAt=-100000;
+    int enemiesNear,alliesNear;
+    List<MapAlerts.Mark> prev=new ArrayList<>(),older=new ArrayList<>();
+    final List<Gone> gone=new ArrayList<>();
+    final long[] quiet=new long[5];
+    final int[] laneHits=new int[5];
+    String[] enemyNames=new String[5];
+    Threat threat;
+
+    void reset(){
+        me=null;ring=false;meAt=prevAt=-100000;prev=new ArrayList<>();older=new ArrayList<>();
+        gone.clear();threat=null;java.util.Arrays.fill(quiet,0);
+    }
+    void newMatch(){reset();java.util.Arrays.fill(laneHits,0);enemyNames=new String[5];}
+
+    static double dist(MapAlerts.Mark a,MapAlerts.Mark b){return Math.sqrt(a.distance(b));}
+    static String dir(MapAlerts.Mark me,MapAlerts.Mark m){
+        double a=Math.atan2(m.y-me.y,m.x-me.x);
+        int i=(int)Math.round(a/(Math.PI/4));
+        return DIRS[(i+8)%8];
+    }
+
+    /** 自己的頭像外圈是綠色框；找最完整的綠圈中心。 */
+    static MapAlerts.Mark selfRing(int[] p){
+        int W=MapAlerts.W,H=MapAlerts.H,best=0,bx=-1,by=-1;
+        for(int y=16;y<H-16;y+=2)for(int x=16;x<W-16;x+=2){
+            int hits=0;
+            for(int k=0;k<16;k++){
+                if(hits+16-k<11)break;
+                for(int r=12;r<=16;r++){
+                    int[] o=Surprise.offset[k][r-12];
+                    int c=p[(y+o[1])*W+x+o[0]],g=(c>>8)&255;
+                    if(g>100&&g>(c&255)*1.5&&g>((c>>16)&255)*1.22){hits++;break;}
+                }
+            }
+            if(hits>best){best=hits;bx=x;by=y;}
+        }
+        return best>=11?new MapAlerts.Mark(bx,by,best):null;
+    }
+
+    static boolean white(int c){
+        int r=(c>>16)&255,g=(c>>8)&255,b=c&255;
+        return r>=200&&g>=200&&b>=200&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<=40;
+    }
+    /** 備用：鏡頭白框的中心（沒拖動視角時就是自己的位置）。 */
+    static MapAlerts.Mark camera(int[] p){
+        int W=MapAlerts.W,H=MapAlerts.H;
+        int[] rows=new int[H],cols=new int[W];
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(white(p[y*W+x])){rows[y]++;cols[x]++;}
+        int top=-1,bottom=-1,left=-1,right=-1;
+        for(int y=0;y<H;y++)if(rows[y]>=30){if(top<0)top=y;bottom=y;}
+        for(int x=0;x<W;x++)if(cols[x]>=20){if(left<0)left=x;right=x;}
+        if(top<0||left<0)return null;
+        int w=right-left,h=bottom-top;
+        if(w<40||w>150||h<30||h>130)return null;
+        return new MapAlerts.Mark((left+right)/2,(top+bottom)/2,0);
+    }
+
+    MapAlerts.Mark locate(int[] p,long now){
+        MapAlerts.Mark found=selfRing(p);ring=found!=null;
+        if(found==null)found=camera(p);
+        if(found!=null){me=found;meAt=now;}
+        else if(now-meAt>2500)me=null;
+        return me;
+    }
+
+    private String label(Namer namer,int[] p,MapAlerts.Mark m){
+        if(namer==null)return "";
+        int row=namer.row(p,m);
+        return row>=0&&row<5&&enemyNames[row]!=null&&!enemyNames[row].equals("待確認")?enemyNames[row]:"";
+    }
+
+    private Threat pick(Threat best,Threat t){return best==null||t.level>best.level?t:best;}
+
+    /**
+     * @param red   這一張的敵方紅點
+     * @param blue  這一張的友方藍點
+     * @param jg    打野追蹤（可為 null）
+     * @param low   自己低血量
+     * @param game  遊戲時間（秒，不明為 -1），用來記錄對線對手
+     */
+    Threat update(List<MapAlerts.Mark> red,List<MapAlerts.Mark> blue,int[] p,long now,Field jg,boolean low,Namer namer,int game){
+        if(now-prevAt>3500){prev=new ArrayList<>();older=new ArrayList<>();gone.clear();}
+        locate(p,now);
+        threat=null;enemiesNear=alliesNear=0;
+        if(me==null||MapAlerts.zone(me)>=BASE_SKIP){gone.clear();shift(red,now);return null;}
+        for(MapAlerts.Mark m:red)if(dist(me,m)<=NEAR)enemiesNear++;
+        for(MapAlerts.Mark m:blue){double d=dist(me,m);if(d<=NEAR&&d>12)alliesNear++;}
+        Threat best=null;
+
+        // 規則 D：人數
+        if(enemiesNear>=2&&alliesNear==0)best=pick(best,new Threat(3,3,"附近敵 "+enemiesNear+"、友 0｜先退回塔下","附近敵人多，先退"));
+        else if(enemiesNear>alliesNear+1)best=pick(best,new Threat(2,3,"附近敵 "+enemiesNear+"、友 "+alliesNear+"｜敵多，往隊友靠","敵人比較多，往隊友靠"));
+
+        // 規則 A：逼近（敵人自己在移動，而且連續兩張都更靠近我）
+        MapAlerts.Mark closest=null;MapAlerts.Mark closestPrev=null;
+        for(MapAlerts.Mark m:red){
+            double d=dist(me,m);if(d>NEAR)continue;
+            MapAlerts.Mark p1=MapAlerts.uniqueNeighbor(m,prev);
+            if(p1==null||MapAlerts.uniqueNeighbor(p1,red)!=m||dist(m,p1)<3)continue;
+            double step=dist(me,p1)-d;if(step<4)continue;
+            MapAlerts.Mark o=MapAlerts.uniqueNeighbor(p1,older);
+            boolean steady=o!=null&&dist(me,o)-dist(me,p1)>=2;
+            if(steady&&(closest==null||d<dist(me,closest))){closest=m;closestPrev=p1;}
+        }
+        if(closest!=null){
+            String who=label(namer,p,closest),side=dir(me,closest);
+            boolean near=dist(me,closest)<=CLOSE;
+            best=pick(best,new Threat(near?3:2,0,side+"方"+(who.isEmpty()?"敵人":who)+"接近"+(near?"｜很近，先退":""),side+"方有敵人接近"));
+        }
+
+        // 規則 B：附近的敵人消失（進霧或草）
+        for(MapAlerts.Mark p1:prev){
+            double d=dist(me,p1);if(d>NEAR+20||d<22)continue;
+            boolean still=false;for(MapAlerts.Mark m:red)if(dist(m,p1)<30){still=true;break;}
+            if(still)continue;
+            boolean dup=false;for(Gone g:gone)if(dist(g.at,p1)<20){dup=true;break;}
+            if(dup)continue;
+            MapAlerts.Mark o=MapAlerts.uniqueNeighbor(p1,older);
+            boolean toward=o!=null&&dist(me,o)-d>=3;
+            boolean jungler=jg!=null&&jg.seen>=0&&prevAt-jg.seen<=2500&&Math.hypot(jg.x-p1.x,jg.y-p1.y)<25;
+            gone.add(new Gone(p1,now,toward,jungler,label(namer,p,p1)));
+        }
+        for(int i=gone.size()-1;i>=0;i--){
+            Gone g=gone.get(i);boolean back=false;
+            for(MapAlerts.Mark m:red)if(dist(m,g.at)<35){back=true;break;}
+            if(back||now-g.since>8000)gone.remove(i);
+        }
+        for(Gone g:gone){
+            int level=Math.min(3,(g.toward?2:1)+(g.jungler?1:0));
+            String who=g.jungler?"打野":g.name.isEmpty()?"敵人":g.name;
+            best=pick(best,new Threat(level,1,who+"在你"+dir(me,g.at)+"方消失 "+Math.max(1,(now-g.since)/1000)+" 秒"+(g.toward?"，正往你這邊":""),
+                g.jungler?"打野在附近消失":"附近敵人消失"));
+        }
+
+        // 規則 C：打野動向
+        if(jg!=null&&jg.seen>=0&&jg.last>=0){
+            long age=now-jg.seen;
+            if(age>=2000&&age<=15000){
+                MapAlerts.Mark j=new MapAlerts.Mark(jg.x,jg.y,0);
+                if(dist(me,j)<=120){
+                    boolean toward=jg.dx*jg.dx+jg.dy*jg.dy>=16&&jg.dx*(me.x-jg.x)+jg.dy*(me.y-jg.y)>0;
+                    best=pick(best,new Threat(toward?2:1,2,"打野 "+age/1000+" 秒前在"+MapAlerts.ZONES[jg.last]+(toward?"，正往你這邊":"，離你不遠"),"打野可能來抓你"));
+                }
+            }
+        }
+
+        if(best!=null&&low&&best.level<3)best=new Threat(best.level+1,best.kind,"低血量｜"+best.text,best.voice);
+        if(best!=null&&best.level>=3&&now>=quiet[best.kind]){best.speak=true;quiet[best.kind]=now+6000;}
+
+        // 對線對手：開局 1～4 分鐘，誰最常跟我在同一路
+        if(namer!=null&&game>=60&&game<=240){
+            int myZone=MapAlerts.zone(me);
+            if(myZone<=2)for(MapAlerts.Mark m:red)if(MapAlerts.zone(m)==myZone){int row=namer.row(p,m);if(row>=0&&row<5)laneHits[row]++;}
+        }
+        threat=best;shift(red,now);return best;
+    }
+    private void shift(List<MapAlerts.Mark> red,long now){older=prev;prev=new ArrayList<>(red);prevAt=now;}
+
+    /** 最常和我同路的敵方列（至少出現 5 次），否則 -1。 */
+    int laneFoe(){
+        int best=-1;for(int i=0;i<5;i++)if(laneHits[i]>=5&&(best<0||laneHits[i]>laneHits[best]))best=i;
+        return best;
+    }
+
+    static final java.util.Set<String> ENGAGE=java.util.Set.of("布里茨","瑟雷西","納帝魯斯","墨菲特","阿璃","亞歷斯塔","派克","趙信","李星","古拉格斯","加里歐","賽恩","阿姆姆","慎");
+
+    /** 依我的定位替敵方 5 人打分，回傳威脅最高的兩個名字（由高到低）。 */
+    static List<String> rank(String myRole,String[] foes,String[] foeRoles){
+        boolean squishy=myRole.equals("marksman")||myRole.equals("mage")||myRole.equals("support");
+        boolean tanky=myRole.equals("tank")||myRole.equals("fighter");
+        List<String> names=new ArrayList<>();List<Integer> scores=new ArrayList<>();
+        for(int i=0;i<foes.length;i++){
+            String n=foes[i],r=foeRoles[i]==null?"":foeRoles[i];
+            if(n==null||n.isEmpty()||n.equals("待確認"))continue;
+            int s=switch(r){
+                case "assassin"->squishy?3:tanky?1:2;
+                case "fighter"->2;
+                case "mage"->2;
+                case "marksman"->tanky?2:1;
+                case "tank"->myRole.equals("assassin")?2:1;
+                default->1;
+            };
+            if(ENGAGE.contains(n))s=Math.max(s,myRole.equals("tank")?2:3);
+            int at=0;while(at<scores.size()&&scores.get(at)>=s)at++;
+            names.add(at,n);scores.add(at,s);
+        }
+        return names.size()>2?names.subList(0,2):names;
+    }
+}
