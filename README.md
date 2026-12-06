@@ -1,4 +1,4 @@
-# 峽谷教練 RiftCoach Android
+# 激鬥峽谷戰術輔助（RiftCoach Android）
 
 [下載最新版 APK（RiftCoach.apk）](https://github.com/steve19860004/RiftCoach-Android/releases/latest/download/RiftCoach.apk) · [更新內容與 SHA-256](https://github.com/steve19860004/RiftCoach-Android/releases/latest) · [教學頁](https://steve19860004.github.io/timeline-macrodroid-guide/riftcoach.html)
 
@@ -19,6 +19,10 @@
 
 使用 JDK 21、Gradle 8.10.2、Android SDK 35，在專案根目錄執行 gradle assembleDebug。最低 Android 11。自行建置使用不同簽章，無法直接覆蓋現有版本。
 
+
+## 電腦版（PC 1.2）
+
+[下載電腦版（RiftCoachPC.zip）](https://github.com/steve19860004/RiftCoach-Android/releases/latest/download/RiftCoachPC.zip)：Windows 用 USB（ADB）讀手機畫面，即時突襲提醒（同一套「只看我的英雄」規則、Windows 中文語音）與對戰復盤。原始碼在 `pc/`，安裝步驟見 `pc/使用說明.txt`。需要 Python 3、Android Platform Tools，手機開 USB 偵錯。與手機 App 分開執行。
 
 ## 3.3 只看我的英雄（聚焦模式，預設開啟）
 

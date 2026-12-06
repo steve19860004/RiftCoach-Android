@@ -89,9 +89,16 @@ public class ReaderService extends AccessibilityService {
         AccessibilityNodeInfo node=getRootInActiveWindow();if(node==null)return false;
         return "com.riotgames.league.wildrifttw".contentEquals(String.valueOf(node.getPackageName()));
     }
-    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);h.post(tick);}catch(Exception e){disableSelf();}}
+    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
     public void onAccessibilityEvent(AccessibilityEvent event){}
     public void onInterrupt(){hide();}
+    /** Records an unexpected failure so 「檢查服務與辨識速度」 can show it instead of failing silently. */
+    void report(String where,Throwable e){
+        android.util.Log.w("RiftCoach",where,e);
+        SharedPreferences s=getSharedPreferences("scan",0);
+        s.edit().putInt("crashes",s.getInt("crashes",0)+1)
+            .putString("lastError",new java.text.SimpleDateFormat("MM/dd HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date())+" "+where+"："+e.getClass().getSimpleName()+(e.getMessage()==null?"":" "+e.getMessage())).apply();
+    }
     void hide(){voice.stop();closePanel();if(bubble!=null){((WindowManager)getSystemService(WINDOW_SERVICE)).removeViewImmediate(bubble);bubble=null;}}
         long dangerUntil,activeUntil,pulse;
     String compact=""; Coach coach=new Coach(); Review review; long cleared; int[] hudPixels=new int[900*409];
@@ -113,7 +120,7 @@ public class ReaderService extends AccessibilityService {
         WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
-        if(!noCapture&&cfg.getBoolean("locked",false))lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;lp.setTitle("峽谷戰術浮窗");lp.gravity=Gravity.TOP|Gravity.LEFT;
+        if(!noCapture&&cfg.getBoolean("locked",false))lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;lp.setTitle(getString(R.string.app_name));lp.gravity=Gravity.TOP|Gravity.LEFT;
         TextView view=bubble;
         if(noCapture)view.setOnClickListener(v->editTimer());
         SharedPreferences prefs=getSharedPreferences("scan",0);
@@ -253,6 +260,7 @@ public class ReaderService extends AccessibilityService {
         takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
             public void onFailure(int code){config.edit().putInt("errors",config.getInt("errors",0)+1).apply();busy=false;if(match.current(SystemClock.elapsedRealtime())<0)hide();}
             public void onSuccess(ScreenshotResult result){
+                Bitmap[] owned={null};
                 try(HardwareBuffer buffer=result.getHardwareBuffer()){
                     if(stopped||!inGame()||getSharedPreferences("scan",0).getBoolean("noCapture",true)){busy=false;return;}
                     long received=SystemClock.elapsedRealtime();
@@ -261,7 +269,8 @@ public class ReaderService extends AccessibilityService {
                     Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
                     if(hardware==null){busy=false;return;}
                     Bitmap source=hardware.copy(Bitmap.Config.ARGB_8888,false);hardware.recycle();
-                    Bitmap im=GameFrame.normalize(source,names);
+                    owned[0]=source;
+                    Bitmap im=GameFrame.normalize(source,names);owned[0]=im;
                     if(!Names.aspect(im)){hide();im.recycle();busy=false;return;}
                     Bitmap small=Bitmap.createScaledBitmap(im,900,409,true);
                     boolean board=names.board(small),hud=names.hud(small);
@@ -314,7 +323,8 @@ public class ReaderService extends AccessibilityService {
                     if(board&&(!seen||now-lastBoard>8000)&&now-lastBoard>3000){detachBubble();
                         seen=true;lastBoard=now;
                         int boardTime=match.boardTime(clock,frameAt);
-                        worker.submit(()->{BoardStats[] stats={null};String msg;int[] pits={-1,-1};try{pits=names.readPits(im);msg=names.read(im);jungle.board(im,msg);try{stats[0]=BoardStats.read(names,im,msg);}catch(Exception ignored){}}catch(Exception e){msg="讀名失敗，請重新開啟記分板。";}finally{im.recycle();}
+                        owned[0]=null;
+                        worker.submit(()->{BoardStats[] stats={null};String msg;int[] pits={-1,-1};try{pits=names.readPits(im);msg=names.read(im);jungle.board(im,msg);try{stats[0]=BoardStats.read(names,im,msg);}catch(Exception e){report("記分板統計",e);}}catch(Exception e){report("記分板讀名",e);msg="讀名失敗，請重新開啟記分板。";}finally{im.recycle();}
                             final int[] timers=pits;final String report=msg;h.post(()->{busy=false;if(stopped)return;
                                 getSharedPreferences("scan",0).edit().putString("last",report).apply();
                                 match.sync(boardTime,timers); if(stats[0]!=null)review.board(boardTime,stats[0]);
@@ -330,7 +340,11 @@ public class ReaderService extends AccessibilityService {
                     }
                     if(!board)seen=false;
                     im.recycle();busy=false;
-                }catch(RuntimeException ex){busy=false;}
+                }catch(RuntimeException ex){
+                    // 例外時也要釋放整張截圖，否則每次出錯都會留下一張全螢幕點陣圖
+                    if(owned[0]!=null)owned[0].recycle();
+                    busy=false;report("畫面分析",ex);
+                }
             }});
     }
     public void onDestroy(){speaker.shutdown();if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}

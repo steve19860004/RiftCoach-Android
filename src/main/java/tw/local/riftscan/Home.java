@@ -19,7 +19,7 @@ public class Home extends Activity {
         super.onCreate(state);
         ScrollView scroll=new ScrollView(this); LinearLayout p=new LinearLayout(this);
         p.setOrientation(1);p.setPadding(40,64,40,40);scroll.addView(p);setContentView(scroll);
-        label(p,"峽谷教練 3.3",26); Options.add(this,p); Opacity.settings(this,p);
+        label(p,getString(R.string.app_name)+" "+version(),26); Options.add(this,p); Opacity.settings(this,p);
         label(p,"自動擷取時，開記分板停留數秒，關閉後查看提示。復盤根據取樣規則整理，血量、兵線、復活與裝備格皆為估算。打開記分板可更新兩坑倒數及你的英雄。按住浮窗文字即可拖曳，放開會記住位置。",17);
         Button settings=new Button(this);settings.setText("開啟無障礙設定");p.addView(settings);
         settings.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
@@ -67,6 +67,7 @@ public class Home extends Activity {
         photo.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,1);});
         result=new TextView(this);result.setTextSize(17);p.addView(result);
     }
+    String version(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}}
     public void onResume(){super.onResume();result.setText(getSharedPreferences("scan",0).getString("last","等待第一張記分板。"));}
     public void onActivityResult(int request,int code,Intent data){
         super.onActivityResult(request,code,data);
