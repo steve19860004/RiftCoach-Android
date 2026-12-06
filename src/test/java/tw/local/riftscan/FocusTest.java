@@ -130,6 +130,27 @@ public class FocusTest {
         assertEquals(3,t.level);assertTrue(t.text.startsWith("低血量"));
     }
 
+    @Test public void laneOpponentIsNotAmbush(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        // 對線敵人在 55～70 px 前後晃 10 秒：超過 8 秒後不再當成「接近」
+        int[] xs={190,185,180,178,182,176,180,175,184,178,182,176,180,175,182,177};
+        long now=1000;
+        for(int i=0;i<xs.length;i++,now+=700){
+            Focus.Threat th=f.update(List.of(m(xs[i],150)),List.of(),p,now,null,false,null,-1);
+            if(now-1000>=8000)assertTrue("t="+now,th==null||th.kind!=0);
+        }
+        // 他退出去後消失（不是往我這邊）：不提醒
+        f.update(List.of(m(190,150)),List.of(),p,now,null,false,null,-1);now+=700;
+        Focus.Threat gone=f.update(List.of(),List.of(),p,now,null,false,null,-1);now+=700;
+        assertTrue(gone==null||gone.kind!=1);
+        // 真的衝進來（40 px 內）照樣提醒
+        f=new Focus();now=1000;
+        for(int i=0;i<xs.length;i++,now+=700)f.update(List.of(m(xs[i],150)),List.of(),p,now,null,false,null,-1);
+        f.update(List.of(m(165,150)),List.of(),p,now,null,false,null,-1);now+=700;
+        Focus.Threat dive=f.update(List.of(m(152,150)),List.of(),p,now,null,false,null,-1);
+        assertNotNull(dive);assertEquals(0,dive.kind);
+    }
+
     @Test public void quietInBaseOrWithoutPosition(){
         Focus f=new Focus();
         assertNull(f.update(List.of(m(160,140),m(150,180)),List.of(),new int[W*H],1000,null,false,null,-1));

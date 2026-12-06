@@ -98,7 +98,8 @@ class Engine:
   pitc=(89,90) if self.side==1 else (190,191)
   if me and pit and math.dist(me,pitc)>60:pit=False
   center=pitc if pit else me if me else max(e or f,key=lambda p:sum(math.dist(p,q)<60 for q in e+f))
-  count=lambda ps:sum(math.dist(center,p)<60 for p in ps)
+  r=NEAR if me and center is me else 60
+  count=lambda ps:sum(math.dist(center,p)<r for p in ps)
   us,them=count(f),count(e)
   if me:us=max(0,us-sum(math.dist(me,p)<=12 for p in f))
   area=('上坑' if self.side==1 else '下坑') if pit else zone(center)+('（我）' if me else '')

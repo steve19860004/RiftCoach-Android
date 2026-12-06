@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 NEAR, CLOSE = 85, 55
+LANE_S, DIVE = 8.0, 40   # 在附近待超過 8 秒＝對線敵人，除非衝進 40 px 內才提醒
 DIRS = ('右', '右下', '下', '左下', '左', '左上', '上', '右上')
 BASES = ('左下基地', '右上基地')
 
@@ -118,6 +119,7 @@ class Focus:
         self.me = None
         self.me_at = self.prev_at = -1e9
         self.prev, self.older, self.gone = [], [], []
+        self.since, self.prev_since = [], []
         self.quiet = [0.0] * 5
         self.prev_red = None
         self.threat = None
@@ -135,6 +137,7 @@ class Focus:
         """red/blue：這一張的敵我頭像；jg：(看到時間, 位置, 前一個位置) 或 None；t 單位秒。"""
         if t - self.prev_at > 3.5:
             self.prev, self.older, self.gone = [], [], []
+            self.prev_since = []
         me = self.locate(a, t)
         self.threat = None
         self.enemies = self.allies = 0
@@ -144,6 +147,22 @@ class Focus:
             return None
         self.enemies = sum(dist(me, p) <= NEAR for p in red)
         self.allies = sum(12 < dist(me, p) <= NEAR for p in blue)
+        # 每個敵人在我附近待了多久（對線敵人會一直在）
+        self.since = []
+        for p in red:
+            s0 = t
+            if dist(me, p) <= NEAR + 20:
+                p1 = unique_neighbor(p, self.prev)
+                if p1 is not None:
+                    i = self.prev.index(p1)
+                    if i < len(self.prev_since):
+                        s0 = self.prev_since[i]
+            self.since.append(s0)
+
+        def lingering(p):
+            i = red.index(p)
+            return i < len(self.since) and t - self.since[i] >= LANE_S
+
         best = None
 
         def pick(th):
@@ -161,7 +180,7 @@ class Focus:
         closest = None
         for p in red:
             d = dist(me, p)
-            if d > NEAR:
+            if d > NEAR or (lingering(p) and d > DIVE):
                 continue
             p1 = unique_neighbor(p, self.prev)
             if p1 is None or unique_neighbor(p1, red) != p or dist(p, p1) < 3 or dist(me, p1) - d < 4:
@@ -173,7 +192,7 @@ class Focus:
         if closest is None:   # 箭頭朝我：一張畫面就夠；有前一張時還要確定真的有靠近
             for p in red:
                 d = dist(me, p)
-                if d > NEAR or d < 16 or not facing(red_now, p, me):
+                if d > NEAR or d < 16 or (lingering(p) and d > DIVE) or not facing(red_now, p, me):
                     continue
                 p1 = unique_neighbor(p, self.prev)
                 if p1 is not None and dist(me, p1) - d < 3:
@@ -194,7 +213,11 @@ class Focus:
             o = unique_neighbor(p1, self.older)
             toward = (o is not None and dist(me, o) - d >= 3) or (self.prev_red is not None and facing(self.prev_red, p1, me))
             jungler = bool(jg and self.prev_at - jg[0] <= 2.5 and dist(jg[1], p1) < 25)
-            self.gone.append((p1, t, toward, jungler, label(p1)))
+            i = self.prev.index(p1)
+            lane = i < len(self.prev_since) and self.prev_at - self.prev_since[i] >= LANE_S
+            if lane and not toward and not jungler:
+                continue   # 對線敵人退回去看不到，不算突襲
+            self.gone.append((p1, t, toward and not lane, jungler, label(p1)))
         self.gone = [g for g in self.gone if t - g[1] <= 8 and not any(dist(p, g[0]) < 35 for p in red)]
         for at, since, toward, jungler, name in self.gone:
             who = '打野' if jungler else (name or '敵人')
@@ -223,3 +246,6 @@ class Focus:
 
     def _shift(self, red, t):
         self.older, self.prev, self.prev_at = self.prev, list(red), t
+        if len(self.since) != len(red):
+            self.since = [t] * len(red)
+        self.prev_since = self.since

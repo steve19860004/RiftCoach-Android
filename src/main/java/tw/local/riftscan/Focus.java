@@ -16,7 +16,7 @@ final class Focus {
         Threat(int level,int kind,String text,String voice){this.level=level;this.kind=kind;this.text=text;this.voice=voice;}
     }
     static final class Gone {
-        final MapAlerts.Mark at;final long since;final boolean toward,jungler;final String name;
+        final MapAlerts.Mark at;final long since;final boolean toward,jungler;final String name;boolean lane;
         Gone(MapAlerts.Mark at,long since,boolean toward,boolean jungler,String name){this.at=at;this.since=since;this.toward=toward;this.jungler=jungler;this.name=name;}
     }
     /** 依小地圖頭像辨認是記分板敵方第幾列；認不出回傳 -1。 */
@@ -27,6 +27,10 @@ final class Focus {
     long meAt=-100000,prevAt=-100000;
     int enemiesNear,alliesNear;
     List<MapAlerts.Mark> prev=new ArrayList<>(),older=new ArrayList<>();
+    /** prev 每個紅點在我附近連續待了多久（起始時間），用來認出一直跟我對線的人。 */
+    List<Long> prevSince=new ArrayList<>(),since=new ArrayList<>();
+    /** 2026-12-07 實機監控：中路對線對手一直在旁邊，會每 20～40 秒誤報「接近」。待 8 秒以上就當成對線中。 */
+    static final long LANE_MS=8000;static final int DIVE=40;
     final List<Gone> gone=new ArrayList<>();
     final long[] quiet=new long[5];
     final int[] laneHits=new int[5];
@@ -34,7 +38,7 @@ final class Focus {
     Threat threat;
 
     void reset(){
-        me=null;ring=false;meAt=prevAt=-100000;prev=new ArrayList<>();older=new ArrayList<>();
+        me=null;ring=false;meAt=prevAt=-100000;prev=new ArrayList<>();older=new ArrayList<>();prevSince=new ArrayList<>();
         gone.clear();threat=null;java.util.Arrays.fill(quiet,0);
     }
     void newMatch(){reset();java.util.Arrays.fill(laneHits,0);enemyNames=new String[5];}
@@ -140,11 +144,20 @@ final class Focus {
      * @param game  遊戲時間（秒，不明為 -1），用來記錄對線對手
      */
     Threat update(List<MapAlerts.Mark> red,List<MapAlerts.Mark> blue,int[] p,long now,Field jg,boolean low,Namer namer,int game){
-        if(now-prevAt>3500){prev=new ArrayList<>();older=new ArrayList<>();gone.clear();}
+        if(now-prevAt>3500){prev=new ArrayList<>();older=new ArrayList<>();prevSince=new ArrayList<>();gone.clear();}
         locate(p,now);
         threat=null;enemiesNear=alliesNear=0;
         if(me==null||MapAlerts.zone(me)>=BASE_SKIP){gone.clear();shift(red,now);return null;}
         for(MapAlerts.Mark m:red)if(dist(me,m)<=NEAR)enemiesNear++;
+        since=new ArrayList<>();
+        for(MapAlerts.Mark m:red){
+            long t=now;
+            if(dist(me,m)<=NEAR+20){
+                MapAlerts.Mark p1=MapAlerts.uniqueNeighbor(m,prev);int i=p1==null?-1:prev.indexOf(p1);
+                if(i>=0&&i<prevSince.size())t=prevSince.get(i);
+            }
+            since.add(t);
+        }
         for(MapAlerts.Mark m:blue){double d=dist(me,m);if(d<=NEAR&&d>12)alliesNear++;}
         Threat best=null;
 
@@ -155,7 +168,7 @@ final class Focus {
         // 規則 A：逼近（敵人自己在移動，而且連續兩張都更靠近我）
         MapAlerts.Mark closest=null;MapAlerts.Mark closestPrev=null;
         for(MapAlerts.Mark m:red){
-            double d=dist(me,m);if(d>NEAR)continue;
+            double d=dist(me,m);if(d>NEAR||lingering(red,m,now)&&d>DIVE)continue;
             MapAlerts.Mark p1=MapAlerts.uniqueNeighbor(m,prev);
             if(p1==null||MapAlerts.uniqueNeighbor(p1,red)!=m||dist(m,p1)<3)continue;
             double step=dist(me,p1)-d;if(step<4)continue;
@@ -165,7 +178,7 @@ final class Focus {
         }
         // 箭頭朝我：只要一張畫面；有前一張時還要確定真的有靠近
         if(closest==null)for(MapAlerts.Mark m:red){
-            double d=dist(me,m);if(d>NEAR||d<16||!facing(p,m,me))continue;
+            double d=dist(me,m);if(d>NEAR||d<16||lingering(red,m,now)&&d>DIVE||!facing(p,m,me))continue;
             MapAlerts.Mark p1=MapAlerts.uniqueNeighbor(m,prev);
             if(p1!=null&&dist(me,p1)-d<3)continue;
             if(closest==null||d<dist(me,closest))closest=m;
@@ -187,7 +200,9 @@ final class Focus {
             MapAlerts.Mark o=MapAlerts.uniqueNeighbor(p1,older);
             boolean toward=(o!=null&&dist(me,o)-d>=3)||(last!=null&&facing(last,p1,me));
             boolean jungler=jg!=null&&jg.seen>=0&&prevAt-jg.seen<=2500&&Math.hypot(jg.x-p1.x,jg.y-p1.y)<25;
-            gone.add(new Gone(p1,now,toward,jungler,label(namer,p,p1)));
+            int i=prev.indexOf(p1);boolean lane=i>=0&&i<prevSince.size()&&prevAt-prevSince.get(i)>=LANE_MS;
+            if(lane&&!toward&&!jungler)continue;   // 對線對手退回霧裡，不提醒
+            Gone g=new Gone(p1,now,toward,jungler,label(namer,p,p1));g.lane=lane;gone.add(g);
         }
         for(int i=gone.size()-1;i>=0;i--){
             Gone g=gone.get(i);boolean back=false;
@@ -195,7 +210,7 @@ final class Focus {
             if(back||now-g.since>8000)gone.remove(i);
         }
         for(Gone g:gone){
-            int level=Math.min(3,(g.toward?2:1)+(g.jungler?1:0));
+            int level=Math.min(3,(g.toward&&!g.lane?2:1)+(g.jungler?1:0));
             String who=g.jungler?"打野":g.name.isEmpty()?"敵人":g.name;
             best=pick(best,new Threat(level,1,who+"在你"+dir(me,g.at)+"方消失 "+Math.max(1,(now-g.since)/1000)+" 秒"+(g.toward?"，正往你這邊":""),
                 g.jungler?"打野在附近消失":"附近敵人消失"));
@@ -227,7 +242,14 @@ final class Focus {
         return best;
     }
     int[] prevPixels;
-    private void shift(List<MapAlerts.Mark> red,long now){older=prev;prev=new ArrayList<>(red);prevAt=now;}
+    private boolean lingering(List<MapAlerts.Mark> red,MapAlerts.Mark m,long now){
+        int i=red.indexOf(m);return i>=0&&i<since.size()&&now-since.get(i)>=LANE_MS;
+    }
+    private void shift(List<MapAlerts.Mark> red,long now){
+        older=prev;prev=new ArrayList<>(red);prevAt=now;
+        if(since.size()!=red.size()){since=new ArrayList<>();for(int i=0;i<red.size();i++)since.add(now);}
+        prevSince=since;
+    }
 
     /** 最常和我同路的敵方列（至少出現 5 次），否則 -1。 */
     int laneFoe(){

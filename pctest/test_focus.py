@@ -46,4 +46,17 @@ assert heading(red_mask(np.full((282,278,3),(0x30,0x30,0xe0),np.uint8)),(100,100
 a=ring(120,150);enemy(a,180,150,math.pi)
 t=Focus(zone).update([(180,150)],[],a,1);assert t and t.kind==0 and t.level==2 and t.text.startswith('右方'),t and t.text
 a=ring(120,150);enemy(a,180,150,0);assert Focus(zone).update([(180,150)],[],a,1) is None
+# 對線敵人：在 55～70 px 晃超過 8 秒不算接近，退回去消失也不算；衝進 40 px 內照樣提醒
+xs=[190,185,180,178,182,176,180,175,184,178,182,176,180,175,182,177]
+a=ring(120,150);f=Focus(zone);now=1.0
+for x in xs:
+  th=f.update([(x,150)],[],a,now)
+  if now-1>=8:assert th is None or th.kind!=0,(now,th.text)
+  now+=0.7
+f.update([(190,150)],[],a,now);now+=0.7
+g=f.update([],[],a,now);assert g is None or g.kind!=1,g.text
+f=Focus(zone);now=1.0
+for x in xs:f.update([(x,150)],[],a,now);now+=0.7
+f.update([(165,150)],[],a,now);now+=0.7
+d=f.update([(152,150)],[],a,now);assert d and d.kind==0,d
 print('PC focus: all checks passed')
