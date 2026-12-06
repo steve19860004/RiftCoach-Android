@@ -20,10 +20,12 @@ final class ScreenLayout {
         return h>=360 && w>=640 && (long)w*3>=4L*h && (long)w<=3L*h;
     }
     boolean nativeLayout() { return Math.abs(width/(double)height-WIDTH/(double)HEIGHT)<.004; }
-    int outWidth() { return (int)Math.round(height*WIDTH/(double)HEIGHT); }
+    int outWidth() { return (int)Math.round(height*2.2); }
+    int rightOffset() { return outWidth()-width; }
     double sourceX(int x,int anchor) { return (x+anchor)*scale; }
     double sourceY(int y,boolean centered) {
         return y*scale+(centered?(height-HEIGHT*scale)/2:0);
     }
 }
+
 

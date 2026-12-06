@@ -23,7 +23,13 @@ public class ScreenLayoutTest {
             assertTrue(g.sourceX(814,g.center)<=g.width);
             assertTrue(g.sourceY(364,true)<g.height);
             assertTrue(g.sourceX(183,0)<g.width);
-            assertEquals(900./409,g.outWidth()/(double)g.height,.002);
+            assertEquals(2.2,g.outWidth()/(double)g.height,.002);
+        }
+    }
+    @Test public void exactClockOffsetAt1080p(){
+        for(int width:new int[]{1920,2160,2340,2376,2400,2520}){
+            ScreenLayout g=new ScreenLayout(width,1080);
+            assertEquals(1780,width-596+g.rightOffset());
         }
     }
     @Test public void rejectsPortraitAndBadSizes(){
@@ -39,3 +45,4 @@ public class ScreenLayoutTest {
         assertEquals(1336,g.sourceX(679,g.right),2);
     }
 }
+
