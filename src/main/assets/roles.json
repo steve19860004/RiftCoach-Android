@@ -1,0 +1,522 @@
+{
+  "亞歷斯塔": [
+    "tank",
+    "support"
+  ],
+  "伊澤瑞爾": [
+    "marksman",
+    "mage"
+  ],
+  "伊瑞莉雅": [
+    "fighter",
+    "assassin"
+  ],
+  "伊芙琳": [
+    "assassin"
+  ],
+  "克黎思妲": [
+    "marksman"
+  ],
+  "凱爾": [
+    "fighter",
+    "support"
+  ],
+  "凱特琳": [
+    "marksman"
+  ],
+  "凱能": [
+    "mage",
+    "marksman"
+  ],
+  "凱莎": [
+    "marksman",
+    "assassin"
+  ],
+  "剎雅": [
+    "marksman",
+    "mage"
+  ],
+  "加里歐": [
+    "tank",
+    "mage"
+  ],
+  "努努和威朗普": [
+    "tank",
+    "mage"
+  ],
+  "劫": [
+    "assassin"
+  ],
+  "卡力斯": [
+    "assassin",
+    "fighter"
+  ],
+  "卡桑帝": [
+    "tank",
+    "fighter"
+  ],
+  "卡特蓮娜": [
+    "assassin",
+    "mage"
+  ],
+  "卡瑪": [
+    "mage",
+    "support"
+  ],
+  "卡薩丁": [
+    "assassin",
+    "mage"
+  ],
+  "卡蜜兒": [
+    "fighter"
+  ],
+  "厄薩斯": [
+    "fighter"
+  ],
+  "古拉格斯": [
+    "tank",
+    "mage"
+  ],
+  "史加納": [
+    "tank",
+    "fighter"
+  ],
+  "史矛德": [
+    "marksman",
+    "mage"
+  ],
+  "吉茵珂絲": [
+    "marksman"
+  ],
+  "吶兒": [
+    "fighter",
+    "tank"
+  ],
+  "嘉文四世": [
+    "tank",
+    "fighter"
+  ],
+  "圖奇": [
+    "marksman"
+  ],
+  "埃可尚": [
+    "marksman",
+    "assassin"
+  ],
+  "塔莉雅": [
+    "mage",
+    "support"
+  ],
+  "塔隆": [
+    "assassin"
+  ],
+  "夜曲": [
+    "fighter",
+    "assassin"
+  ],
+  "奈德麗": [
+    "assassin",
+    "mage"
+  ],
+  "奧莉安娜": [
+    "mage",
+    "support"
+  ],
+  "好運姐": [
+    "marksman",
+    "mage"
+  ],
+  "姍娜": [
+    "marksman",
+    "support"
+  ],
+  "威寇茲": [
+    "mage",
+    "support"
+  ],
+  "娜米": [
+    "support",
+    "mage"
+  ],
+  "婕莉": [
+    "marksman"
+  ],
+  "安妮": [
+    "mage",
+    "support"
+  ],
+  "安比薩": [
+    "fighter",
+    "assassin"
+  ],
+  "寇格魔": [
+    "marksman",
+    "mage"
+  ],
+  "尤娜拉": [
+    "marksman"
+  ],
+  "崔絲塔娜": [
+    "marksman"
+  ],
+  "巴德": [
+    "support",
+    "mage"
+  ],
+  "布蘭德": [
+    "mage"
+  ],
+  "布郎姆": [
+    "support",
+    "tank"
+  ],
+  "布里茨": [
+    "tank",
+    "support"
+  ],
+  "希格斯": [
+    "mage"
+  ],
+  "希瓦娜": [
+    "fighter",
+    "tank"
+  ],
+  "希維爾": [
+    "marksman"
+  ],
+  "庫奇": [
+    "marksman"
+  ],
+  "弗力貝爾": [
+    "fighter",
+    "tank"
+  ],
+  "弗拉迪米爾": [
+    "mage"
+  ],
+  "悟空": [
+    "fighter",
+    "tank"
+  ],
+  "悠咪": [
+    "support",
+    "mage"
+  ],
+  "慨影": [
+    "fighter"
+  ],
+  "慎": [
+    "tank",
+    "support"
+  ],
+  "拉克絲": [
+    "mage",
+    "support"
+  ],
+  "拉姆斯": [
+    "tank"
+  ],
+  "提摩": [
+    "marksman",
+    "mage"
+  ],
+  "斯溫": [
+    "mage",
+    "tank"
+  ],
+  "易大師": [
+    "assassin",
+    "fighter"
+  ],
+  "星朵拉": [
+    "mage"
+  ],
+  "李星": [
+    "fighter",
+    "assassin"
+  ],
+  "杰西": [
+    "fighter",
+    "marksman"
+  ],
+  "枷蘿": [
+    "mage"
+  ],
+  "柔依": [
+    "mage"
+  ],
+  "梅爾": [
+    "mage"
+  ],
+  "極靈": [
+    "support",
+    "mage"
+  ],
+  "歐拉夫": [
+    "fighter"
+  ],
+  "歐羅拉": [
+    "mage",
+    "assassin"
+  ],
+  "汎": [
+    "marksman",
+    "assassin"
+  ],
+  "沃維克": [
+    "fighter"
+  ],
+  "法洛士": [
+    "marksman",
+    "mage"
+  ],
+  "波比": [
+    "tank",
+    "fighter"
+  ],
+  "泰達米爾": [
+    "fighter"
+  ],
+  "派克": [
+    "assassin",
+    "support"
+  ],
+  "淣菈": [
+    "fighter"
+  ],
+  "漢默丁格": [
+    "mage",
+    "support"
+  ],
+  "潘森": [
+    "fighter",
+    "assassin"
+  ],
+  "烏爾加特": [
+    "fighter"
+  ],
+  "煞蜜拉": [
+    "marksman",
+    "assassin"
+  ],
+  "燼": [
+    "marksman",
+    "mage"
+  ],
+  "犽凝": [
+    "assassin"
+  ],
+  "犽宿": [
+    "fighter",
+    "assassin"
+  ],
+  "珍娜": [
+    "support",
+    "mage"
+  ],
+  "瑟菈紛": [
+    "mage",
+    "support"
+  ],
+  "瑟雷西": [
+    "tank"
+  ],
+  "科加斯": [
+    "tank",
+    "mage"
+  ],
+  "符文法師": [
+    "mage"
+  ],
+  "米里歐": [
+    "support",
+    "mage"
+  ],
+  "納帝魯斯": [
+    "tank",
+    "support"
+  ],
+  "納瑟斯": [
+    "fighter",
+    "tank"
+  ],
+  "索娜": [
+    "support",
+    "mage"
+  ],
+  "索拉卡": [
+    "support",
+    "mage"
+  ],
+  "維克特": [
+    "mage"
+  ],
+  "維爾戈": [
+    "assassin"
+  ],
+  "維迦": [
+    "mage"
+  ],
+  "翱銳龍獸": [
+    "mage"
+  ],
+  "艾克": [
+    "assassin",
+    "mage"
+  ],
+  "艾希": [
+    "marksman",
+    "support"
+  ],
+  "茂凱": [
+    "tank"
+  ],
+  "莉莉亞": [
+    "fighter"
+  ],
+  "菲歐拉": [
+    "fighter",
+    "assassin"
+  ],
+  "菲艾": [
+    "fighter"
+  ],
+  "葛雷夫": [
+    "marksman",
+    "fighter"
+  ],
+  "蒙多醫生": [
+    "fighter",
+    "tank"
+  ],
+  "蓋倫": [
+    "fighter",
+    "tank"
+  ],
+  "薇可絲": [
+    "mage"
+  ],
+  "藍寶": [
+    "fighter",
+    "mage"
+  ],
+  "諾拉": [
+    "mage"
+  ],
+  "費德提克": [
+    "mage"
+  ],
+  "賈克斯": [
+    "fighter"
+  ],
+  "賽勒斯": [
+    "mage",
+    "assassin"
+  ],
+  "賽恩": [
+    "tank",
+    "fighter"
+  ],
+  "賽特": [
+    "fighter"
+  ],
+  "赫克林": [
+    "fighter"
+  ],
+  "赫威": [
+    "mage",
+    "support"
+  ],
+  "趙信": [
+    "fighter",
+    "tank"
+  ],
+  "路西恩": [
+    "marksman"
+  ],
+  "辛吉德": [
+    "tank",
+    "mage"
+  ],
+  "逆命": [
+    "mage",
+    "marksman"
+  ],
+  "達瑞文": [
+    "marksman"
+  ],
+  "達瑞斯": [
+    "fighter"
+  ],
+  "鄂爾": [
+    "tank"
+  ],
+  "銳兒": [
+    "tank",
+    "support"
+  ],
+  "銳空": [
+    "support",
+    "tank"
+  ],
+  "鏡爪": [
+    "marksman"
+  ],
+  "關": [
+    "fighter"
+  ],
+  "阿卡莉": [
+    "assassin"
+  ],
+  "阿姆姆": [
+    "tank"
+  ],
+  "阿璃": [
+    "mage",
+    "assassin"
+  ],
+  "雷尼克頓": [
+    "fighter"
+  ],
+  "雷歐娜": [
+    "tank",
+    "support"
+  ],
+  "雷玟": [
+    "fighter",
+    "assassin"
+  ],
+  "雷珂煞": [
+    "fighter",
+    "tank"
+  ],
+  "雷葛爾": [
+    "assassin"
+  ],
+  "露璐": [
+    "support",
+    "mage"
+  ],
+  "飛斯": [
+    "assassin",
+    "mage"
+  ],
+  "魔甘娜": [
+    "mage",
+    "support"
+  ],
+  "魔鬥凱薩": [
+    "fighter",
+    "mage"
+  ],
+  "麗珊卓": [
+    "mage"
+  ],
+  "墨菲特": [
+    "tank"
+  ],
+  "黛安娜": [
+    "fighter",
+    "mage"
+  ]
+}

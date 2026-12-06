@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+ namespace 'tw.local.riftscan'
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ compileSdk 35
+ defaultConfig { testInstrumentationRunner 'tw.local.riftscan.test.OfflineCheck'; applicationId 'tw.local.riftscan'; minSdk 30; targetSdk 35; versionCode 18; versionName '3.1' }
+}
+dependencies { implementation 'com.google.mlkit:text-recognition-chinese:16.0.1' }
+
+
+
+
+
+
+
+

@@ -1,0 +1,295 @@
+package tw.local.riftscan;
+
+import android.accessibilityservice.*;
+import android.graphics.*;
+import android.hardware.HardwareBuffer;
+import android.os.*;
+import android.view.*;
+import android.view.accessibility.*;
+import android.widget.*;
+import java.util.ArrayDeque;
+import android.content.SharedPreferences;
+import java.util.concurrent.*;
+
+public class ReaderService extends AccessibilityService {
+    final Handler h=new Handler(Looper.getMainLooper());
+    final ExecutorService worker=Executors.newSingleThreadExecutor();
+    final Runnable tick=this::poll;
+    Names names; Jungle jungle;
+    MatchHud match;
+    final Voice voice=new Voice(); final MapAlerts mapAlerts=new MapAlerts();
+    final int[] mapPixels=new int[MapAlerts.W*MapAlerts.H];
+    String mapHint(Bitmap im,long now){
+        int w=im.getWidth(),h=im.getHeight();
+        int x=Math.round(w*44f/900),y=Math.round(h*3f/409);
+        Bitmap map=Bitmap.createBitmap(im,x,y,Math.round(w*183f/900)-x,Math.round(h*144f/409)-y);
+        Bitmap tile=Bitmap.createScaledBitmap(map,MapAlerts.W,MapAlerts.H,true);
+        tile.getPixels(mapPixels,0,MapAlerts.W,0,0,MapAlerts.W,MapAlerts.H);
+        if(tile!=map)tile.recycle();map.recycle();
+        int game=match.current(now);
+        int side=getSharedPreferences("scan",0).getInt("dragonSide",0);
+        mapAlerts.pitSide=jungle.side=side; mapAlerts.pitLeft=match.until(0,game); mapAlerts.estimated=match.pitDue[0]<=game; if(side==0)return mapAlerts.update(mapPixels,now,match.imminent(game));
+        return mapAlerts.update(mapPixels,now,match.nearRiver(game,side==1),match.nearRiver(game,side==2));
+    }
+    boolean busy=false,seen=false,stopped=false;
+    long lastBoard=0;
+    TextView bubble;
+    LinearLayout timerPanel;
+    boolean noCapture=true;
+    int manual=-1;
+    long manualAt;
+    static int textTime(CharSequence text){
+        if(text==null)return -1;
+        String value=text.toString().strip();
+        if(!value.matches("[0-9]{1,2}:[0-5][0-9]"))return -1;
+        String[] p=value.split(":");return Integer.parseInt(p[0])*60+Integer.parseInt(p[1]);
+    }
+    int accessibleClock(){
+        AccessibilityNodeInfo root=getRootInActiveWindow();
+        if(root==null||!"com.riotgames.league.wildrifttw".contentEquals(String.valueOf(root.getPackageName())))return -1;
+        Rect screen=new Rect();root.getBoundsInScreen(screen);if(screen.width()<screen.height())return -1;
+        ArrayDeque<AccessibilityNodeInfo> queue=new ArrayDeque<>();queue.add(root);
+        for(int visited=0;!queue.isEmpty()&&visited<200;visited++){
+            AccessibilityNodeInfo node=queue.remove();Rect b=new Rect();node.getBoundsInScreen(b);
+            if(b.centerX()>screen.left+.65*screen.width()&&b.centerY()<screen.top+.10*screen.height()){
+                int v=textTime(node.getText());if(v<0)v=textTime(node.getContentDescription());
+                if(v>=0)return v;
+            }
+            for(int i=0;i<node.getChildCount();i++){AccessibilityNodeInfo child=node.getChild(i);if(child!=null)queue.add(child);}
+        }
+        return -1;
+    }
+    int manualNow(long now){return manual<0?-1:manual+(int)((now-manualAt)/1000);}
+    void closePanel(){if(timerPanel!=null){((WindowManager)getSystemService(WINDOW_SERVICE)).removeViewImmediate(timerPanel);timerPanel=null;}}
+    void editTimer(){
+        if(timerPanel!=null){closePanel();return;}
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(16,8,16,8);
+        panel.setBackgroundColor(0xf0252933);timerPanel=panel;
+        TextView title=new TextView(this);title.setText("對照右上角遊戲時間（分／秒）");title.setTextColor(-1);panel.addView(title);
+        LinearLayout pickers=new LinearLayout(this);panel.addView(pickers);
+        int value=Math.max(0,manualNow(SystemClock.elapsedRealtime()));
+        NumberPicker m=new NumberPicker(this),s=new NumberPicker(this);
+        for(NumberPicker picker:new NumberPicker[]{m,s}){picker.setMinValue(0);picker.setMaxValue(picker==m?99:59);picker.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);pickers.addView(picker);}
+        m.setValue(Math.min(99,value/60));s.setValue(value%60);
+        LinearLayout actions=new LinearLayout(this);panel.addView(actions);
+        Button sync=new Button(this);sync.setText("同步");actions.addView(sync);
+        sync.setOnClickListener(v->{manual=m.getValue()*60+s.getValue();manualAt=SystemClock.elapsedRealtime();closePanel();});
+        Button clear=new Button(this);clear.setText("新局歸零");actions.addView(clear);
+        clear.setOnClickListener(v->{manual=0;manualAt=SystemClock.elapsedRealtime();java.util.Arrays.fill(match.pitDue,-1);match.roleTip="";closePanel();});
+        Button cancel=new Button(this);cancel.setText("取消");actions.addView(cancel);cancel.setOnClickListener(v->closePanel());
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+        lp.gravity=Gravity.CENTER;
+        ((WindowManager)getSystemService(WINDOW_SERVICE)).addView(panel,lp);
+    }
+
+    boolean inGame(){
+        AccessibilityNodeInfo node=getRootInActiveWindow();if(node==null)return false;
+        return "com.riotgames.league.wildrifttw".contentEquals(String.valueOf(node.getPackageName()));
+    }
+    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);h.post(tick);}catch(Exception e){disableSelf();}}
+    public void onAccessibilityEvent(AccessibilityEvent event){}
+    public void onInterrupt(){hide();}
+    void hide(){voice.stop();closePanel();if(bubble!=null){((WindowManager)getSystemService(WINDOW_SERVICE)).removeViewImmediate(bubble);bubble=null;}}
+        long dangerUntil,activeUntil,pulse;
+    String compact=""; Coach coach=new Coach(); Review review; long cleared; int[] hudPixels=new int[900*409];
+    void detachBubble(){if(bubble!=null){getSystemService(WindowManager.class).removeViewImmediate(bubble);bubble=null;}}
+    void style(TextView v,SharedPreferences s){
+        Opacity.apply(v,s);v.setTextSize(s.getInt("font",13));v.setMaxWidth((int)(s.getInt("width",310)*getResources().getDisplayMetrics().density));
+        boolean danger=SystemClock.elapsedRealtime()<dangerUntil;
+        v.setAlpha(!noCapture&&s.getBoolean("fade",true)&&!danger?.48f:1f);
+        if(danger&&s.getBoolean("fade",true))v.setTextColor(0xffffffff);
+    }
+    void display(String message){
+        SharedPreferences cfg=getSharedPreferences("scan",0);
+        int mode=noCapture?0:cfg.getInt("style",0);
+        if(mode==2){detachBubble();return;}
+        if(mode==1)message=compact.isEmpty()?message.split("\n")[0]:compact;
+        if(bubble!=null){if(!message.contentEquals(bubble.getText()))bubble.setText(message);style(bubble,cfg);return;}
+        bubble=new TextView(this);bubble.setText(message);bubble.setTextColor(-1);
+        bubble.setMaxWidth((int)(310*getResources().getDisplayMetrics().density));bubble.setTextSize(13);style(bubble,cfg);bubble.setPadding(14,8,14,8);
+        WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
+        if(!noCapture&&cfg.getBoolean("locked",false))lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;lp.setTitle("峽谷戰術浮窗");lp.gravity=Gravity.TOP|Gravity.LEFT;
+        TextView view=bubble;
+        if(noCapture)view.setOnClickListener(v->editTimer());
+        SharedPreferences prefs=getSharedPreferences("scan",0);
+        class Drag implements View.OnTouchListener {
+            float fx=prefs.getFloat("bubbleX",.5f),fy=prefs.getFloat("bubbleY",0f),downX,downY;
+            int startX,startY,maxX,maxY;
+            boolean moving;
+            void limits(){
+                WindowMetrics metrics=wm.getCurrentWindowMetrics();
+                Rect frame=metrics.getBounds();
+                android.graphics.Insets insets=metrics.getWindowInsets().getInsets(
+                    WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                maxX=Math.max(0,frame.width()-insets.left-insets.right-view.getWidth());
+                maxY=Math.max(0,frame.height()-insets.top-insets.bottom-view.getHeight());
+            }
+            void position(int x,int y){
+                x=Math.max(0,Math.min(x,maxX));y=Math.max(0,Math.min(y,maxY));
+                if(view.isAttachedToWindow() && (lp.x!=x || lp.y!=y)){
+                    lp.x=x;lp.y=y;wm.updateViewLayout(view,lp);
+                }
+            }
+            void restore(){
+                if(bubble!=view || moving)return;
+                limits();position(Math.round(fx*maxX),Math.round(fy*maxY));
+            }
+            public boolean onTouch(View v,MotionEvent event){
+                switch(event.getActionMasked()){
+                    case MotionEvent.ACTION_DOWN:
+                        limits();downX=event.getRawX();downY=event.getRawY();
+                        startX=lp.x;startY=lp.y;moving=false;return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx=event.getRawX()-downX,dy=event.getRawY()-downY;
+                        if(Math.hypot(dx,dy)>ViewConfiguration.get(v.getContext()).getScaledTouchSlop())moving=true;
+                        if(moving)position(startX+Math.round(dx),startY+Math.round(dy));
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if(moving){
+                            if(maxX>0)fx=(float)lp.x/maxX;
+                            if(maxY>0)fy=(float)lp.y/maxY;
+                            prefs.edit().putFloat("bubbleX",fx).putFloat("bubbleY",fy).apply();
+                        }else if(noCapture)v.performClick(); else {SharedPreferences prefs=getSharedPreferences("scan",0);int next=(prefs.getInt("dragonSide",0)+1)%3;prefs.edit().putInt("dragonSide",next).apply();Toast.makeText(ReaderService.this,new String[]{"龍坑未指定","龍坑在上半河道","龍坑在下半河道"}[next],Toast.LENGTH_SHORT).show();}
+                        moving=false;restore();return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        moving=false;restore();return true;
+                    default:return true;
+                }
+            }
+        }
+        Drag drag=new Drag();
+        view.setOnTouchListener(drag);
+        view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
+            if(r-l!=oright-ol || b-t!=ob-ot)view.post(drag::restore);
+        });
+        wm.addView(view,lp);view.post(drag::restore);
+    }
+    void applyOpponent(){
+        SharedPreferences prefs=getSharedPreferences("scan",0);
+        String report=prefs.getString("boardReport","");if(report.isEmpty()||lastBoard==0)return;
+        String[] lines=report.split("\\n");
+        if(lines.length<4)return;
+        String foe=prefs.getString("opponent","");
+        match.roleTip=lines[lines.length-1];
+        if(!foe.isEmpty()&&lines[0].startsWith("我的英雄：")&&lines[2].startsWith("敵方　")&&
+            java.util.Arrays.asList(lines[2].substring(3).split("、")).contains(foe)){
+            String me=lines[0].substring(5);
+            try{if(names.roles.has(me))match.roleTip=names.matchup(me,foe).replace("若對線","對線");}catch(Exception ignored){}
+        }
+    }
+    void poll(){
+        if(stopped)return;
+                long tickAt=SystemClock.elapsedRealtime();
+        SharedPreferences config=getSharedPreferences("scan",0);
+        int wait=Options.delay(config,getSystemService(PowerManager.class),tickAt<activeUntil);
+                boolean fast=config.getBoolean("urgent",true)&&config.getBoolean("mapAlerts",true)&&!config.getBoolean("noCapture",true);
+        int heat=getSystemService(PowerManager.class).getCurrentThermalStatus();
+        if(fast&&heat<PowerManager.THERMAL_STATUS_MODERATE&&!getSystemService(PowerManager.class).isPowerSaveMode()&&config.getInt("speed",1)!=0)wait=config.getInt("speed",1)==2?450:600;
+        h.postDelayed(tick,wait);
+        if(tickAt-pulse>4000){pulse=tickAt;config.edit().putLong("pulse",System.currentTimeMillis()).putString("status","取樣間隔 "+wait+" 毫秒｜"+(busy?"處理中":noCapture?"不擷取":"自動辨識")+"｜熱狀態 "+getSystemService(PowerManager.class).getCurrentThermalStatus()).apply();}
+        if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){coach.clear();if(seen||bubble!=null)review.save();mapAlerts.reset();hide();seen=false;return;}
+        boolean chosen=getSharedPreferences("scan",0).getBoolean("noCapture",true);
+        if(chosen!=noCapture){hide();noCapture=chosen;manual=-1;match.confirmed=-1;match.previous=-1;java.util.Arrays.fill(match.pitDue,-1);match.roleTip="";}
+        if(noCapture){
+            long now=SystemClock.elapsedRealtime();int value=accessibleClock();
+            match.observe(value,now);int direct=match.current(now);
+            if(direct>=0){manual=-1;display("遊戲時鐘　"+match.messageAt(direct));}
+            else if(manual>=0)display("手動同步　"+match.messageAt(manualNow(now)));
+            else display("大型物件倒數｜點此同步對局時間");
+            return;
+        }
+        applyOpponent();
+        if(busy)return;
+        busy=true;
+        final long requested=SystemClock.elapsedRealtime();
+        takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
+            public void onFailure(int code){config.edit().putInt("errors",config.getInt("errors",0)+1).apply();busy=false;if(match.current(SystemClock.elapsedRealtime())<0)hide();}
+            public void onSuccess(ScreenshotResult result){
+                try(HardwareBuffer buffer=result.getHardwareBuffer()){
+                    if(stopped||!inGame()||getSharedPreferences("scan",0).getBoolean("noCapture",true)){busy=false;return;}
+                    long received=SystemClock.elapsedRealtime();
+                    if(received-requested>2000){busy=false;return;}
+                    long frameAt=requested+(received-requested)/2;
+                    Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
+                    if(hardware==null){busy=false;return;}
+                    Bitmap im=hardware.copy(Bitmap.Config.ARGB_8888,false);hardware.recycle();
+                    if(!Names.aspect(im)){hide();im.recycle();busy=false;return;}
+                    Bitmap small=Bitmap.createScaledBitmap(im,900,409,true);
+                    boolean board=names.board(small),hud=names.hud(small);
+                    if(!board&&config.getBoolean("mapAlerts",true)){small.getPixels(hudPixels,19*900+192,900,192,19,100,14);small.getPixels(hudPixels,148*900+425,900,425,148,73,25);jungle.field.hud(hudPixels);} if(small!=im)small.recycle();
+                    long now=SystemClock.elapsedRealtime();
+                    int clock=match.readClock(im);
+                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.clear();seen=false;lastBoard=0;}
+                    hud=hud||match.current(now)>=0;
+                    String hint="";compact="";
+                    if(hud&&!board&&getSharedPreferences("scan",0).getBoolean("mapAlerts",true)){
+                                                hint=mapHint(im,now);
+                        Surprise alarm=mapAlerts.surprise;
+                        boolean warning=fast&&now<alarm.until&&alarm.zone>=0;
+                        if(fast&&mapAlerts.urgent){
+                            dangerUntil=now+3000;
+                            boolean sounded=config.getBoolean("voice",true)&&voice.play(ReaderService.this,alarm.close?26:27+alarm.zone);
+                            if(sounded){voice.last=now;voice.next[alarm.zone]=now+3500;}
+                            config.edit().putString("lastAlert","最近快報："+MapAlerts.ZONES[alarm.zone]+" "+(sounded?"已播放":"未播放")+"｜"+MatchHud.time(Math.max(0,match.current(now)))).apply();
+                        }
+                                                DragonPlan plan=mapAlerts.plan;
+                        int game=match.current(now),left=mapAlerts.pitLeft;
+                        Field field=jungle.field;
+                        String route=field.route(now);
+                        boolean fresh=review.boardAt>=0&&game>=review.boardAt&&game-review.boardAt<=60;
+                        boolean behind=fresh&&review.gap!=Integer.MIN_VALUE&&review.gap<=-2000;
+                        String caution=field.low>=2?"疑似低血量":field.dead>0?"疑似 "+field.dead+" 名隊友復活中":behind?"上次經濟落後 "+(-review.gap):"";
+                        if(!caution.isEmpty()&&plan.cue==21){plan.cue=22;plan.text=plan.text.split("\n")[0]+"\n人數優勢仍有風險，核對血量和支援";}
+                        if(plan.cue==19||plan.cue==23||jungle.zone>=0||field.low>=2||mapAlerts.voiceZone>=0||!field.lane.isEmpty())dangerUntil=now+4500;
+                        if(field.enemies>0||left>0&&left<=60||field.low>=2)activeUntil=now+7500;
+                        review.frame(game,field,left,mapAlerts.pitSide,plan.cue,now);coach.observe(getApplicationContext(),config,mapAlerts,mapPixels,game,now,review);
+                        if(field.dead>0||behind)dangerUntil=now+3000;String first=!caution.isEmpty()?caution:!route.isEmpty()?route:!field.lane.isEmpty()?field.lane:!field.group.isEmpty()?field.group:"地圖觀察中";
+                        compact=first+(left>0?"｜龍 "+MatchHud.time(left):"");
+                        if(now-pulse<2800)config.edit().putLong("lag",SystemClock.elapsedRealtime()-requested).apply();
+                        if(getSharedPreferences("scan",0).getBoolean("voice",true)){
+                            int cue=plan.pending(now);
+                            int jg=jungle.zone<0?-1:9+jungle.zone;
+                            int clip=cue>=0&&now>=voice.next[cue]&&(cue==19||cue==23)?cue:jg>=0&&now>=voice.next[jg]?jg:cue>=0&&now>=voice.next[cue]?cue:mapAlerts.voiceZone;
+                            if(field.low>=2&&now>=voice.next[24])clip=24;else if(clip<0&&!field.lane.isEmpty())clip=25;voice.announce(ReaderService.this,clip,now);
+                            if(cue>=0&&clip==cue&&voice.last==now){plan.said=cue;plan.spoken=now;}
+                        }
+                        if(!plan.text.isEmpty())hint=plan.text;else if(!coach.shortTip.isEmpty())hint=coach.shortTip+"\n"+hint;
+                                                String note=(!caution.isEmpty()?caution+"　":"")+(!route.isEmpty()?route:field.lane);
+                        if(!note.isEmpty())hint=note+"\n"+hint;if(fresh&&review.gap!=Integer.MIN_VALUE&&plan.text.isEmpty()&&game-review.boardAt<=12)hint="經濟差約 "+(review.gap>0?"+":"")+review.gap+"｜"+hint;
+                        if(plan.text.isEmpty()&&hint.isEmpty()&&fresh&&!review.tip.isEmpty())hint=review.tip;if(warning){compact=(alarm.close?"注意附近｜":"新紅點｜")+MapAlerts.ZONES[alarm.zone];hint=compact;display(compact);im.recycle();busy=false;return;}
+                    }else mapAlerts.reset();
+                    if(board){detachBubble();}else if(hud&&!board&&!mapAlerts.plan.text.isEmpty()){display(hint);}else if(hud||board){display((jungle.label.isEmpty()?"":jungle.label+"\n")+match.message(now)+(hint.isEmpty()?"":"\n"+hint));}else{hide();}
+                    if(board&&(!seen||now-lastBoard>8000)&&now-lastBoard>3000){detachBubble();
+                        seen=true;lastBoard=now;
+                        int boardTime=match.boardTime(clock,frameAt);
+                        worker.submit(()->{BoardStats[] stats={null};String msg;int[] pits={-1,-1};try{pits=names.readPits(im);msg=names.read(im);jungle.board(im,msg);try{stats[0]=BoardStats.read(names,im,msg);}catch(Exception ignored){}}catch(Exception e){msg="讀名失敗，請重新開啟記分板。";}finally{im.recycle();}
+                            final int[] timers=pits;final String report=msg;h.post(()->{busy=false;if(stopped)return;
+                                getSharedPreferences("scan",0).edit().putString("last",report).apply();
+                                match.sync(boardTime,timers); if(stats[0]!=null)review.board(boardTime,stats[0]);
+                                String[] lines=report.split("\\n");
+                                if(lines.length>3){getSharedPreferences("scan",0).edit().putString("boardReport",report).apply();applyOpponent();}
+                                if(inGame()&&stats[0]!=null)config.edit().putString("last",report+"\n"+stats[0].summary()).apply();
+                            });});return;
+                    }
+                    if(!board)seen=false;
+                    im.recycle();busy=false;
+                }catch(RuntimeException ex){busy=false;}
+            }});
+    }
+    public void onDestroy(){if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
+}
+
+
+
+
+
+
+
+
+
+
+
+
