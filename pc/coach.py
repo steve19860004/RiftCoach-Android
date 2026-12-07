@@ -72,7 +72,7 @@ def capture(path,stop,q,settings):
 class App:
  def __init__(self,r):
   self.stream=None;self.prevstamp=0;self.shown=0;self.fpsStart=time.monotonic();self.fps=0;self.previewing=False
-  self.r=r;r.title('激鬥峽谷戰術輔助  /  PC 1.2');r.geometry('1120x765');r.minsize(890,640);r.configure(bg='#101d29')
+  self.r=r;r.title('激鬥峽谷戰術輔助  /  PC 1.3');r.geometry('1120x765');r.minsize(890,640);r.configure(bg='#101d29')
   self.q=queue.Queue();self.stop=threading.Event();self.running=False;self.tts=None;self.frame=0
   self.rows=json.loads(DB.read_text(encoding='utf8')) if DB.exists() else []
   self.status=tk.StringVar(value='待命　｜　選擇影片或連接手機。只在按下開始後取樣。')

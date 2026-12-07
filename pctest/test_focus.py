@@ -74,4 +74,11 @@ assert f.update([(200,60)],[me,(190,62)],a,1.0) is None and f.update([(200,60)],
 t=f.update([(200,60),(205,70)],[me,(190,62),(195,55)],a,2.4)
 assert t and t.kind==4 and t.level==2 and t.speak and '友 2、敵 2' in t.text and '可以去支援' in t.text,t and t.text
 t=f.update([(200,60),(205,70)],[me,(190,62),(195,55)],a,3.1);assert t and t.kind==4 and not t.speak
+# 具體指令：說往哪退；開戰說往哪走
+f=Focus(zone);a=ring(120,150);f.update([(190,150)],[],a,1.0);f.update([(180,150)],[],a,1.7)
+t=f.update([(165,150)],[],a,2.4);assert '往左' in t.text and t.voice.startswith('右有人來') and f.rx<0,(t.text,t.voice)
+t=Focus(zone).update([(160,140),(150,180)],[(120,150),(30,160)],a,1);assert t and '隊友那邊' in t.text,t and t.text
+f=Focus(zone);me=(120,150)
+f.update([(200,60)],[me,(190,62)],a,1.0);f.update([(200,60)],[me,(190,62)],a,1.7)
+t=f.update([(200,60),(205,70)],[me,(190,62),(195,55)],a,2.4);assert t.kind==4 and '往右上走' in t.text,t.text
 print('PC focus: all checks passed')

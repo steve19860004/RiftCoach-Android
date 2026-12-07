@@ -10,6 +10,7 @@ LANE_S, DIVE = 8.0, 40   # 在附近待超過 8 秒＝對線敵人，除非衝�
 FAR, FIGHT_R, FIGHT_MAX = 120, 28, 200   # 120 px 內朝我走就先報；開戰＝28 px 內有敵有友
 WALK, MAX_SPEED = 6.5, 16.0              # 小地圖上走路約 6.5 px/秒，用來估算幾秒到
 APPROACH, VANISH, JUNGLER, COUNT, FIGHT = range(5)
+HOME = (26, 256)   # 我方基地（小地圖左下）
 DIRS = ('右', '右下', '下', '左下', '左', '左上', '上', '右上')
 BASES = ('左下基地', '右上基地')
 
@@ -124,6 +125,7 @@ class Focus:
         self.prev, self.older, self.gone = [], [], []
         self.prev_blue, self.older_blue = [], []
         self.fight_quiet, self.last_fight, self.fight_until = {}, None, -1e9
+        self.rx = self.ry = 0.0
         self.since, self.prev_since = [], []
         self.quiet = [0.0] * 5
         self.prev_red = None
@@ -169,6 +171,9 @@ class Focus:
             return i < len(self.since) and t - self.since[i] >= LANE_S
 
         best = None
+        go, go_dir = self._route(me, red, blue, jg, t)
+        back = '往%s退' % go if go else '先退'
+        back_v = '往%s退' % go_dir if go_dir else '先退'
 
         def pick(th):
             nonlocal best
@@ -177,9 +182,9 @@ class Focus:
 
         # 規則 D：人數
         if self.enemies >= 2 and self.allies == 0:
-            pick(Threat(3, COUNT, '附近敵 %d、友 0｜先退回塔下' % self.enemies, '附近敵人多，先退'))
+            pick(Threat(3, COUNT, '附近敵 %d、友 0｜%s' % (self.enemies, back), '附近敵人多，' + back_v))
         elif self.enemies > self.allies + 1:
-            pick(Threat(2, COUNT, '附近敵 %d、友 %d｜敵多，往隊友靠' % (self.enemies, self.allies), '敵人比較多，往隊友靠'))
+            pick(Threat(2, COUNT, '附近敵 %d、友 %d｜敵多，%s' % (self.enemies, self.allies, back), '敵人比較多，' + back_v))
 
         # 規則 A：逼近（敵人自己在動，連續兩張都更靠近我）；120 px 內就提早報，並估算幾秒會到
         closest, closest_eta, coming = None, math.inf, 0
@@ -216,10 +221,10 @@ class Focus:
             level = 3 if near else 2 if d <= NEAR or closest_eta <= 8 else 1
             who = label(closest) or '敵人'
             side = direction(me, closest)
-            pick(Threat(level, APPROACH, side + '方' + who + '正過來' + ('｜很近，先退' if near else '｜約 %d 秒到' % eta),
-                        side + '方敵人過來' + ('，先退' if near else '，約%d秒' % eta)))
+            pick(Threat(level, APPROACH, side + '方' + who + '正過來' + ('｜很近，' + back if near else '｜約 %d 秒到，%s' % (eta, back)),
+                        side + ('有人來' if who == '敵人' else who + '來了') + '，' + back_v))
         if coming >= 2 and (best is None or best.level < 3 or best.kind == COUNT):
-            best = Threat(3, APPROACH, '%d 名敵人正往你這邊｜先退往隊友' % coming, '多名敵人過來，先退')
+            best = Threat(3, APPROACH, '%d 名敵人正往你這邊｜%s' % (coming, back), '多名敵人過來，' + back_v)
 
         # 規則 B：附近敵人消失
         for p1 in self.prev:
@@ -259,8 +264,10 @@ class Focus:
                     guess = '，推估約 %d 秒到' % max(1, eta)
                     if eta <= 4:
                         level = 3
+            if toward or level >= 2:
+                guess += '｜' + back
             pick(Threat(level, VANISH, '%s在你%s方消失 %d 秒%s' % (who, direction(me, at), max(1, int(t - since)), guess),
-                        '%s在%s方消失%s' % ('打野' if jungler else '敵人', direction(me, at), '，往你這邊' if toward else '')))
+                        '%s在%s消失%s' % ('打野' if jungler else '敵人', direction(me, at), '，' + back_v if toward else '')))
 
         # 規則 C：打野動向
         if jg:
@@ -268,8 +275,8 @@ class Focus:
             if 2 <= age <= 15 and dist(me, jg[1]) <= 120:
                 dx, dy = (jg[1][0] - jg[2][0], jg[1][1] - jg[2][1]) if jg[2] else (0, 0)
                 toward = dx * dx + dy * dy >= 16 and dx * (me[0] - jg[1][0]) + dy * (me[1] - jg[1][1]) > 0
-                pick(Threat(2 if toward else 1, JUNGLER, '打野 %d 秒前在%s%s' % (age, self.zone(jg[1]), '，正往你這邊' if toward else '，離你不遠'),
-                            '打野可能來抓你'))
+                pick(Threat(2 if toward else 1, JUNGLER, '打野 %d 秒前在%s%s' % (age, self.zone(jg[1]), '，正往你這邊｜' + back if toward else '，離你不遠'),
+                            '打野往你這邊，' + back_v if toward else '打野在附近'))
 
         if best is not None and low and best.level < 3:
             best = Threat(best.level + 1, best.kind, '低血量｜' + best.text, best.voice)
@@ -326,7 +333,43 @@ class Focus:
         if t < self.fight_quiet.get(place, -1e9):
             return None
         self.fight_quiet[place] = t + 25
+        way, eta = direction(me, c), max(1, round(d / WALK))
         advice = '可以去支援' if f >= e else '敵多，別單獨進場' if e > f + 1 else '靠過去先看'
-        short = '可以支援' if f >= e else '敵人多，別單獨去' if e > f + 1 else '先靠過去看'
-        return Threat(2 if e + f >= 4 else 1, FIGHT, '%s開戰：友 %d、敵 %d｜離你約 %d 秒，%s' % (place, f, e, max(1, round(d / WALK)), advice),
+        move = '（離你約 %d 秒）' % eta if e > f + 1 else '，往%s走約 %d 秒' % (way, eta)
+        short = '可以支援，往%s走' % way if f >= e else '敵人多，別單獨去' if e > f + 1 else '往%s靠過去看' % way
+        return Threat(2 if e + f >= 4 else 1, FIGHT, '%s開戰：友 %d、敵 %d｜%s%s' % (place, f, e, advice, move),
                       place + '開戰，' + short)
+
+    def _route(self, me, red, blue, jg, t):
+        """撤退方向：遠離威脅、偏向我方基地，有隊友在那個方向時往隊友靠。回傳（說法, 方向）。"""
+        foes = [p for p in red if dist(me, p) <= FAR] + [g[0] for g in self.gone]
+        if jg and t - jg[0] <= 15:
+            foes.append(jg[1])
+        ax = ay = 0.0
+        for p in foes:
+            d = max(8.0, dist(me, p))
+            if d <= FAR + 20:
+                ax += (me[0] - p[0]) / (d * d)
+                ay += (me[1] - p[1]) / (d * d)
+        hx, hy = HOME[0] - me[0], HOME[1] - me[1]
+        hd = math.hypot(hx, hy)
+        hx, hy = (hx / hd, hy / hd) if hd > 1 else (0.0, 0.0)
+        an = math.hypot(ax, ay)
+        if an == 0:
+            if hd <= 1:
+                return '', ''
+            rx, ry = hx, hy
+        else:
+            rx, ry = ax / an + .6 * hx, ay / an + .6 * hy
+            r = math.hypot(rx, ry)
+            if r < .2:
+                rx, ry, r = -ay / an, ax / an, 1.0
+            rx, ry = rx / r, ry / r
+        self.rx, self.ry = rx, ry
+        ally = None
+        for b in blue:
+            d = dist(me, b)
+            if 12 < d <= 110 and ((b[0] - me[0]) * rx + (b[1] - me[1]) * ry) / d > .5 and (ally is None or d < dist(me, ally)):
+                ally = b
+        way = direction(me, (me[0] + rx * 40, me[1] + ry * 40))
+        return way + ('隊友那邊' if ally else '塔下' if rx * hx + ry * hy > .7 else ''), way
