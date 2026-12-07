@@ -63,9 +63,11 @@ public class SpellTimerTest {
     }
     /** 2026-12-07 實機記分板截圖（2376 × 1080 縮成 1100 × 500）的敵方召喚師技能欄，x 520～590、y 100～450。 */
     static int[] realBoard()throws Exception{
-        java.awt.image.BufferedImage im=javax.imageio.ImageIO.read(SpellTimerTest.class.getResourceAsStream("/board_spells.png"));
+        // 原始 RGB 位元組（70 × 350），不用 javax.imageio：Android 單元測試編譯時沒有它
+        byte[] b=java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/test/resources/board_spells.rgb"));
+        int w=70,h=b.length/3/w;
         int[] p=new int[W*H];
-        for(int y=0;y<im.getHeight();y++)for(int x=0;x<im.getWidth();x++)p[(100+y)*W+520+x]=im.getRGB(x,y);
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){int k=(y*w+x)*3;p[(100+y)*W+520+x]=0xff000000|(b[k]&255)<<16|(b[k+1]&255)<<8|(b[k+2]&255);}
         return p;
     }
     static int[] flashBin()throws Exception{
