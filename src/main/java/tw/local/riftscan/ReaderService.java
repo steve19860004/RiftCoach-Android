@@ -18,6 +18,8 @@ public class ReaderService extends AccessibilityService {
     Names names; Jungle jungle;
     MatchHud match;
     final Voice voice=new Voice(); final MapAlerts mapAlerts=new MapAlerts();
+    final Focus focus=new Focus(); final Speaker speaker=new Speaker();
+    String threatTip=""; long threatTipAt=-100000;
     final int[] mapPixels=new int[MapAlerts.W*MapAlerts.H];
     String mapHint(Bitmap im,long now){
         int w=im.getWidth(),h=im.getHeight();
@@ -87,7 +89,7 @@ public class ReaderService extends AccessibilityService {
         AccessibilityNodeInfo node=getRootInActiveWindow();if(node==null)return false;
         return "com.riotgames.league.wildrifttw".contentEquals(String.valueOf(node.getPackageName()));
     }
-    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
+    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
     public void onAccessibilityEvent(AccessibilityEvent event){}
     public void onInterrupt(){hide();}
     /** Records an unexpected failure so 「檢查服務與辨識速度」 can show it instead of failing silently. */
@@ -180,12 +182,55 @@ public class ReaderService extends AccessibilityService {
         String[] lines=report.split("\\n");
         if(lines.length<4)return;
         String foe=prefs.getString("opponent","");
+        if(foe.isEmpty()&&prefs.getBoolean("focus",true)){int row=focus.laneFoe();if(row>=0&&focus.enemyNames[row]!=null)foe=focus.enemyNames[row];}
         match.roleTip=lines[lines.length-1];
         if(!foe.isEmpty()&&lines[0].startsWith("我的英雄：")&&lines[2].startsWith("敵方　")&&
             java.util.Arrays.asList(lines[2].substring(3).split("、")).contains(foe)){
-            String me=lines[0].substring(5);
+            String me=myHero();
             try{if(names.roles.has(me))match.roleTip=names.matchup(me,foe).replace("若對線","對線");}catch(Exception ignored){}
         }
+    }
+    /** 記分板反白列讀到的英雄；在主畫面手動指定時以手動為準。 */
+    String myHero(){
+        SharedPreferences p=getSharedPreferences("scan",0);
+        String manual=p.getString("myHero","");if(!manual.isEmpty())return manual;
+        String r=p.getString("boardReport","");
+        return r.startsWith("我的英雄：")?r.split("\\n")[0].substring(5):"待確認";
+    }
+    /** 聚焦模式：只顯示跟「我的英雄」有關的提醒。 */
+    String focusFrame(SharedPreferences config,long now,long requested){
+        Field field=jungle.field;int game=match.current(now);
+        java.util.List<MapAlerts.Mark> red=mapAlerts.cacheRed==null?java.util.List.of():mapAlerts.cacheRed;
+        java.util.List<MapAlerts.Mark> blue=mapAlerts.cacheBlue==null?java.util.List.of():mapAlerts.cacheBlue;
+        Focus.Threat t=focus.update(red,blue,mapPixels,now,field,field.low>=2,jungle::who,game);
+        review.focus=true;
+        if(t!=null){activeUntil=now+7500;if(t.level>=2&&t.kind!=Focus.FIGHT)dangerUntil=now+3000;}
+        if(t!=null&&t.speak){
+            boolean sounded=config.getBoolean("voice",true)&&speaker.say(this,voice,t.voice);
+            if(sounded)voice.last=now;
+            config.edit().putString("lastAlert",(t.kind==Focus.FIGHT?"最近開戰提醒：":"最近突襲提醒：")+t.text+" "+(sounded?"已播放":"未播放")+"｜"+MatchHud.time(Math.max(0,game))).apply();
+        }
+        review.threat(game,t);
+        DragonPlan plan=mapAlerts.plan;
+        boolean atPit=focus.me!=null&&mapAlerts.pitSide!=0&&!plan.text.isEmpty()&&DragonPlan.near(focus.me,mapAlerts.pitSide);
+        review.frame(game,field,mapAlerts.pitLeft,mapAlerts.pitSide,atPit?plan.cue:-1,now);
+        coach.me=focus.me;coach.observe(getApplicationContext(),config,mapAlerts,mapPixels,game,now,review);
+        String hero=myHero(),head;
+        if(t!=null)head=t.text;
+        else if(focus.me==null)head="我："+hero+"｜小地圖位置待確認";
+        else head="我："+hero+"｜"+MapAlerts.ZONES[MapAlerts.zone(focus.me)]+" 附近敵 "+focus.enemiesNear+"、友 "+focus.alliesNear;
+        StringBuilder out=new StringBuilder(head);
+        if(atPit)out.append("\n").append(plan.text);
+        if(!field.lane.isEmpty()&&focus.me!=null&&field.lane.startsWith(MapAlerts.ZONES[MapAlerts.zone(focus.me)]))out.append("\n").append(field.lane).append("｜你這路，留意回防");
+        String brief=match.brief(game);if(!brief.isEmpty())out.append("\n").append(brief);
+        if(t==null){String tip=!threatTip.isEmpty()&&now-threatTipAt<25000?threatTip:match.roleTip;if(!tip.isEmpty())out.append("\n").append(tip);}
+        compact=head+(brief.isEmpty()?"":"｜"+brief);
+        if(config.getBoolean("voice",true)&&atPit&&(t==null||!t.speak)){
+            int cue=plan.pending(now);
+            if(cue>=0){voice.announce(this,cue,now);if(voice.last==now){plan.said=cue;plan.spoken=now;}}
+        }
+        if(now-pulse<2800)config.edit().putLong("lag",SystemClock.elapsedRealtime()-requested).apply();
+        return out.toString();
     }
     void poll(){
         if(stopped)return;
@@ -197,7 +242,7 @@ public class ReaderService extends AccessibilityService {
         if(fast&&heat<PowerManager.THERMAL_STATUS_MODERATE&&!getSystemService(PowerManager.class).isPowerSaveMode()&&config.getInt("speed",1)!=0)wait=config.getInt("speed",1)==2?450:600;
         h.postDelayed(tick,wait);
         if(tickAt-pulse>4000){pulse=tickAt;config.edit().putLong("pulse",System.currentTimeMillis()).putString("status","取樣間隔 "+wait+" 毫秒｜"+(busy?"處理中":noCapture?"不擷取":"自動辨識")+"｜熱狀態 "+getSystemService(PowerManager.class).getCurrentThermalStatus()).apply();}
-        if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){coach.clear();if(seen||bubble!=null)review.save();mapAlerts.reset();hide();seen=false;return;}
+        if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){coach.clear();if(seen||bubble!=null)review.save();mapAlerts.reset();focus.reset();hide();seen=false;return;}
         boolean chosen=getSharedPreferences("scan",0).getBoolean("noCapture",true);
         if(chosen!=noCapture){hide();noCapture=chosen;manual=-1;match.confirmed=-1;match.previous=-1;java.util.Arrays.fill(match.pitDue,-1);match.roleTip="";}
         if(noCapture){
@@ -232,11 +277,13 @@ public class ReaderService extends AccessibilityService {
                     if(!board&&config.getBoolean("mapAlerts",true)){small.getPixels(hudPixels,19*900+192,900,192,19,100,14);small.getPixels(hudPixels,148*900+425,900,425,148,73,25);jungle.field.hud(hudPixels);} if(small!=im)small.recycle();
                     long now=SystemClock.elapsedRealtime();
                     int clock=match.readClock(im);
-                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.clear();seen=false;lastBoard=0;}
+                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();threatTip="";seen=false;lastBoard=0;}
                     hud=hud||match.current(now)>=0;
                     String hint="";compact="";
+                    boolean focusOn=config.getBoolean("focus",true),mapOn=config.getBoolean("mapAlerts",true);
                     if(hud&&!board&&getSharedPreferences("scan",0).getBoolean("mapAlerts",true)){
                                                 hint=mapHint(im,now);
+                        if(focusOn){hint=focusFrame(config,now,requested);}else{
                         Surprise alarm=mapAlerts.surprise;
                         boolean warning=fast&&now<alarm.until&&alarm.zone>=0;
                         if(fast&&mapAlerts.urgent){
@@ -270,8 +317,9 @@ public class ReaderService extends AccessibilityService {
                                                 String note=(!caution.isEmpty()?caution+"　":"")+(!route.isEmpty()?route:field.lane);
                         if(!note.isEmpty())hint=note+"\n"+hint;if(fresh&&review.gap!=Integer.MIN_VALUE&&plan.text.isEmpty()&&game-review.boardAt<=12)hint="經濟差約 "+(review.gap>0?"+":"")+review.gap+"｜"+hint;
                         if(plan.text.isEmpty()&&hint.isEmpty()&&fresh&&!review.tip.isEmpty())hint=review.tip;if(warning){compact=(alarm.close?"注意附近｜":"新紅點｜")+MapAlerts.ZONES[alarm.zone];hint=compact;display(compact);im.recycle();busy=false;return;}
-                    }else mapAlerts.reset();
-                    if(board){detachBubble();}else if(hud&&!board&&!mapAlerts.plan.text.isEmpty()){display(hint);}else if(hud||board){display((jungle.label.isEmpty()?"":jungle.label+"\n")+match.message(now)+(hint.isEmpty()?"":"\n"+hint));}else{hide();}
+                        }
+                    }else{mapAlerts.reset();focus.reset();}
+                    if(board){detachBubble();}else if(focusOn&&mapOn&&hud){display(hint);}else if(hud&&!board&&!mapAlerts.plan.text.isEmpty()){display(hint);}else if(hud||board){display((jungle.label.isEmpty()?"":jungle.label+"\n")+match.message(now)+(hint.isEmpty()?"":"\n"+hint));}else{hide();}
                     if(board&&(!seen||now-lastBoard>8000)&&now-lastBoard>3000){detachBubble();
                         seen=true;lastBoard=now;
                         int boardTime=match.boardTime(clock,frameAt);
@@ -282,6 +330,11 @@ public class ReaderService extends AccessibilityService {
                                 match.sync(boardTime,timers); if(stats[0]!=null)review.board(boardTime,stats[0]);
                                 String[] lines=report.split("\\n");
                                 if(lines.length>3){getSharedPreferences("scan",0).edit().putString("boardReport",report).apply();applyOpponent();}
+                                for(String line:lines)if(line.startsWith("敵方　")){
+                                    String[] foes=line.substring(3).split("、");
+                                    for(int i=0;i<5&&i<foes.length;i++)focus.enemyNames[i]=foes[i];
+                                    threatTip=names.threats(myHero(),foes);threatTipAt=SystemClock.elapsedRealtime();
+                                }
                                 if(inGame()&&stats[0]!=null)config.edit().putString("last",report+"\n"+stats[0].summary()).apply();
                             });});return;
                     }
@@ -294,7 +347,7 @@ public class ReaderService extends AccessibilityService {
                 }
             }});
     }
-    public void onDestroy(){if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
+    public void onDestroy(){speaker.shutdown();if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
 }
 
 

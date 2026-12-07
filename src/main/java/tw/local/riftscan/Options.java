@@ -26,6 +26,8 @@ final class Options {
   });
  }
  static void add(Home h,LinearLayout p){
+  toggle(h,p,"focus","只看我的英雄（聚焦模式）",true);
+  h.label(p,"聚焦模式只提醒跟你有關的事：敵人往你接近、附近敵人消失、打野往你這邊、附近敵多友少。全圖紅點、別路動向、隊友復活、經濟差等提醒都會關掉；龍團分析只在你靠近龍坑時出現。最高等級才會播語音（手機內建中文語音，沒有時改播「注意附近」）。關掉就回到原本的全圖提醒。",14);
   choice(h,p,"style","顯示模式",new String[]{"戰術","極簡","純語音"},0);
   Button cases=new Button(h);cases.setText("個人戰例｜前後小地圖與相似對局");cases.setOnClickListener(v->Coach.show(h));p.addView(cases);
   h.label(p,"戰例會比較 6–12 秒內的站位變化。標記有利或失利後，同英雄、同階段累積至少 3 場相似對局就會顯示比較。最多保留 100 段。",14);

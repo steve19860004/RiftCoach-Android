@@ -158,6 +158,20 @@ class Names implements AutoCloseable {
         };
         return me+"若對線"+foe+"｜"+tip;
     }
+    /** 聚焦模式：對「我的英雄」威脅最高的兩個敵人，各附一句應對。 */
+    String threats(String me,String[] enemies){
+        try{
+            if(!roles.has(me))return "";
+            String[] foeRoles=new String[enemies.length];
+            for(int i=0;i<enemies.length;i++)foeRoles[i]=roles.has(enemies[i])?roles.getJSONArray(enemies[i]).optString(0):"";
+            StringBuilder out=new StringBuilder();
+            for(String foe:Focus.rank(roles.getJSONArray(me).optString(0),enemies,foeRoles)){
+                if(!roles.has(foe))continue;
+                out.append(out.length()==0?"注意 ":"\n注意 ").append(matchup(me,foe).replace(me+"若對線",""));
+            }
+            return out.toString();
+        }catch(Exception e){return "";}
+    }
     public void close(){ocr.close();close.recycle();tab.recycle();vs.recycle();}
 }
 

@@ -3,7 +3,7 @@ android {
  namespace 'tw.local.riftscan'
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  compileSdk 35
- defaultConfig { applicationId 'tw.local.riftscan'; minSdk 30; targetSdk 35; versionCode 19; versionName '3.2' }
+ defaultConfig { applicationId 'tw.local.riftscan'; minSdk 30; targetSdk 35; versionCode 20; versionName '3.3' }
  // 正式簽章：由 GitHub Actions 的 release.yml 以 SIGNING_* secrets 提供；本機沒設就維持未簽章的 release 版
  def keystorePath = System.getenv('SIGNING_STORE_FILE')
  signingConfigs {

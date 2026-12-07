@@ -5,7 +5,8 @@ import java.util.*;
 import java.text.SimpleDateFormat;
 final class Review {
  final SharedPreferences p;
- int start=-1,game=-1,lastSave=-100,priorDeaths=-1,seenAt=-1,lastRisk=-99,grouped,windows,miss,low,pressure,sightings;
+ int start=-1,game=-1,lastSave=-100,priorDeaths=-1,seenAt=-1,lastRisk=-99,grouped,windows,miss,low,pressure,sightings,alerts,warned,lastThreat=-100;
+ boolean focus;
  long wall;
  String hero="",detail="",tip="",lastGroup="",events="",title="",risk="",lastLane="";
  int gap=Integer.MIN_VALUE,boardAt=-1;
@@ -21,11 +22,18 @@ final class Review {
   if(!p.getBoolean("record",true))return;
   if(b.d>=0){
    if(priorDeaths>=0&&b.d>priorDeaths){
-    log(t,"記分板新增 "+(b.d-priorDeaths)+" 死｜前次取樣 "+lastGroup+(seenAt>=0&&t-seenAt<45?"｜距打野露面 "+(t-seenAt)+"秒":"")+"（非死亡瞬間）");miss++;
+    boolean before=lastThreat>=0&&t-lastThreat<=40;if(before)warned++;
+    log(t,"記分板新增 "+(b.d-priorDeaths)+" 死｜前次取樣 "+lastGroup+(seenAt>=0&&t-seenAt<45?"｜距打野露面 "+(t-seenAt)+"秒":"")+(focus?(before?"｜開記分板前 "+(t-lastThreat)+" 秒有突襲提醒":"｜開記分板前 40 秒內沒有突襲提醒"):"")+"（非死亡瞬間）");miss++;
    }
    priorDeaths=b.d;
   }
   save();
+ }
+ /** 聚焦模式：記下等級 2 以上的突襲提醒，之後對照死亡。 */
+ void threat(int t,Focus.Threat th){
+  if(t<0||th==null||th.level<2||th.kind==Focus.FIGHT)return;
+  if(t-lastThreat>=10&&p.getBoolean("record",true)){alerts++;log(t,"突襲提醒｜"+th.text);}
+  lastThreat=t;
  }
  void frame(int t,Field f,int left,int side,int cue,long now){
   if(t<0)return;
@@ -53,7 +61,7 @@ final class Review {
   String a=low>0?"回看低血量時是否仍往前壓。":miss>0?"對照死亡增加前的站位與退路。":"對照最後一次團戰，檢查退場路線。";
   String b=windows==0?"下次指定龍坑方向，龍前開記分板。":grouped<windows?"回看龍前兵線與集合路線。":"回看先手後是否留下重擊空間。";
   String c=pressure>0?"回看邊線壓入時，守塔和換物件的取捨。":!tip.isEmpty()?tip:"打野消失後，檢查是否仍單人穿越河道。";
-  String s=title+"　"+hero+"　取樣 "+MatchHud.time(start)+"–"+MatchHud.time(game)+"\n"+(detail.isEmpty()?"尚無有效記分板":detail+"（"+MatchHud.time(boardAt)+"）")+"\n打野露面 "+sightings+" 段｜龍前友方集結跡象 "+grouped+"/"+windows+" 次取樣\n\n復盤三問\n1. "+a+"\n2. "+b+"\n3. "+c+"\n\n最近事件\n"+events;
+  String s=title+"　"+hero+"　取樣 "+MatchHud.time(start)+"–"+MatchHud.time(game)+"\n"+(detail.isEmpty()?"尚無有效記分板":detail+"（"+MatchHud.time(boardAt)+"）")+"\n打野露面 "+sightings+" 段｜龍前友方集結跡象 "+grouped+"/"+windows+" 次取樣"+(focus?"\n突襲提醒 "+alerts+" 次｜新增死亡前有提醒 "+warned+"/"+miss+" 次":"")+"\n\n復盤三問\n1. "+a+"\n2. "+b+"\n3. "+c+"\n\n最近事件\n"+events;
   p.edit().putString("recent",s).apply();
  }
  static void show(Home h){
