@@ -5,8 +5,9 @@ import java.util.*;
 import java.text.SimpleDateFormat;
 final class Review {
  final SharedPreferences p;
- int start=-1,game=-1,lastSave=-100,priorDeaths=-1,seenAt=-1,lastRisk=-99,grouped,windows,miss,low,pressure,sightings,alerts,warned,lastThreat=-100;
- boolean focus;
+ int start=-1,game=-1,lastSave=-100,priorDeaths=-1,seenAt=-1,lastRisk=-99,grouped,windows,miss,low,pressure,sightings,alerts,warned,lastThreat=-100,episode=-100,deaths,early,leadSum,fights,lastFight=-100;
+ String threatText="";
+ boolean focus,told;
  long wall;
  String hero="",detail="",tip="",lastGroup="",events="",title="",risk="",lastLane="";
  int gap=Integer.MIN_VALUE,boardAt=-1;
@@ -31,9 +32,25 @@ final class Review {
  }
  /** 聚焦模式：記下等級 2 以上的突襲提醒，之後對照死亡。 */
  void threat(int t,Focus.Threat th){
-  if(t<0||th==null||th.level<2||th.kind==Focus.FIGHT)return;
+  if(t<0||th==null||th.level<2||th.kind>Focus.FIGHT)return;
+  if(th.kind==Focus.FIGHT){if(t-lastFight>=20&&p.getBoolean("record",true)){fights++;log(t,"開戰提醒｜"+th.text);}lastFight=t;return;}
+  if(t-lastThreat>10)episode=t;
   if(t-lastThreat>=10&&p.getBoolean("record",true)){alerts++;log(t,"突襲提醒｜"+th.text);}
-  lastThreat=t;
+  lastThreat=t;threatText=th.text;
+ }
+ /** 疑似陣亡（小地圖上自己的綠框消失，再出現時在基地）：對照死前 30 秒內有沒有提醒、提前幾秒。 */
+ void death(int t,String zone,String around){
+  if(t<0)return;deaths++;
+  boolean ok=lastThreat>=0&&t-lastThreat<=30&&t>=lastThreat-1;
+  if(ok){early++;int lead=Math.max(0,t-episode);leadSum+=lead;
+   if(p.getBoolean("record",true))log(t,"疑似陣亡（"+zone+"）｜提前 "+lead+" 秒開始提醒：「"+threatText+"」"+(lead<4?"，提醒太晚，下次那個位置要更早退":"，回看提醒後有沒有照著退"));}
+  else if(p.getBoolean("record",true))log(t,"疑似陣亡（"+zone+"）｜死前 30 秒沒有突襲提醒；"+around+"。可能從草叢或視野外來，回看當時是否單獨走進沒視野的地方");
+  save();
+ }
+ /** 每局結束時顯示的一句話摘要。 */
+ String brief(){
+  if(!focus||game<0)return "";
+  return "本局復盤：疑似陣亡 "+deaths+" 次"+(deaths>0?"，其中 "+early+" 次有提前提醒"+(early>0?"（平均提前 "+leadSum/early+" 秒）":""):"")+"；突襲提醒 "+alerts+" 次、開戰提醒 "+fights+" 次。詳細看助手「本局復盤」。";
  }
  void frame(int t,Field f,int left,int side,int cue,long now){
   if(t<0)return;
@@ -61,7 +78,7 @@ final class Review {
   String a=low>0?"回看低血量時是否仍往前壓。":miss>0?"對照死亡增加前的站位與退路。":"對照最後一次團戰，檢查退場路線。";
   String b=windows==0?"下次指定龍坑方向，龍前開記分板。":grouped<windows?"回看龍前兵線與集合路線。":"回看先手後是否留下重擊空間。";
   String c=pressure>0?"回看邊線壓入時，守塔和換物件的取捨。":!tip.isEmpty()?tip:"打野消失後，檢查是否仍單人穿越河道。";
-  String s=title+"　"+hero+"　取樣 "+MatchHud.time(start)+"–"+MatchHud.time(game)+"\n"+(detail.isEmpty()?"尚無有效記分板":detail+"（"+MatchHud.time(boardAt)+"）")+"\n打野露面 "+sightings+" 段｜龍前友方集結跡象 "+grouped+"/"+windows+" 次取樣"+(focus?"\n突襲提醒 "+alerts+" 次｜新增死亡前有提醒 "+warned+"/"+miss+" 次":"")+"\n\n復盤三問\n1. "+a+"\n2. "+b+"\n3. "+c+"\n\n最近事件\n"+events;
+  String s=title+"　"+hero+"　取樣 "+MatchHud.time(start)+"–"+MatchHud.time(game)+"\n"+(detail.isEmpty()?"尚無有效記分板":detail+"（"+MatchHud.time(boardAt)+"）")+"\n打野露面 "+sightings+" 段｜龍前友方集結跡象 "+grouped+"/"+windows+" 次取樣"+(focus?"\n突襲提醒 "+alerts+" 次｜開戰提醒 "+fights+" 次｜新增死亡前有提醒 "+warned+"/"+miss+" 次"+(deaths>0?"\n疑似陣亡 "+deaths+" 次｜有提前提醒 "+early+" 次"+(early>0?"（平均提前 "+leadSum/early+" 秒）":"")+"，沒提醒 "+(deaths-early)+" 次":""):"")+"\n\n復盤三問\n1. "+a+"\n2. "+b+"\n3. "+c+"\n\n最近事件\n"+events;
   p.edit().putString("recent",s).apply();
  }
  static void show(Home h){
