@@ -31,7 +31,7 @@ final class Review {
  }
  /** 聚焦模式：記下等級 2 以上的突襲提醒，之後對照死亡。 */
  void threat(int t,Focus.Threat th){
-  if(t<0||th==null||th.level<2)return;
+  if(t<0||th==null||th.level<2||th.kind==Focus.FIGHT)return;
   if(t-lastThreat>=10&&p.getBoolean("record",true)){alerts++;log(t,"突襲提醒｜"+th.text);}
   lastThreat=t;
  }

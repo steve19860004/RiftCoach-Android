@@ -7,6 +7,9 @@ import numpy as np
 
 NEAR, CLOSE = 85, 55
 LANE_S, DIVE = 8.0, 40   # 在附近待超過 8 秒＝對線敵人，除非衝進 40 px 內才提醒
+FAR, FIGHT_R, FIGHT_MAX = 120, 28, 200   # 120 px 內朝我走就先報；開戰＝28 px 內有敵有友
+WALK, MAX_SPEED = 6.5, 16.0              # 小地圖上走路約 6.5 px/秒，用來估算幾秒到
+APPROACH, VANISH, JUNGLER, COUNT, FIGHT = range(5)
 DIRS = ('右', '右下', '下', '左下', '左', '左上', '上', '右上')
 BASES = ('左下基地', '右上基地')
 
@@ -117,8 +120,10 @@ class Focus:
 
     def reset(self):
         self.me = None
-        self.me_at = self.prev_at = -1e9
+        self.me_at = self.prev_at = self.older_at = self.last_spoke = -1e9
         self.prev, self.older, self.gone = [], [], []
+        self.prev_blue, self.older_blue = [], []
+        self.fight_quiet, self.last_fight, self.fight_until = {}, None, -1e9
         self.since, self.prev_since = [], []
         self.quiet = [0.0] * 5
         self.prev_red = None
@@ -137,13 +142,13 @@ class Focus:
         """red/blue：這一張的敵我頭像；jg：(看到時間, 位置, 前一個位置) 或 None；t 單位秒。"""
         if t - self.prev_at > 3.5:
             self.prev, self.older, self.gone = [], [], []
-            self.prev_since = []
+            self.prev_since, self.prev_blue, self.older_blue = [], [], []
         me = self.locate(a, t)
         self.threat = None
         self.enemies = self.allies = 0
         if me is None or self.zone(me) in BASES:
             self.gone = []
-            self._shift(red, t)
+            self._shift(red, blue, t)
             return None
         self.enemies = sum(dist(me, p) <= NEAR for p in red)
         self.allies = sum(12 < dist(me, p) <= NEAR for p in blue)
@@ -172,22 +177,27 @@ class Focus:
 
         # 規則 D：人數
         if self.enemies >= 2 and self.allies == 0:
-            pick(Threat(3, 3, '附近敵 %d、友 0｜先退回塔下' % self.enemies, '附近敵人多，先退'))
+            pick(Threat(3, COUNT, '附近敵 %d、友 0｜先退回塔下' % self.enemies, '附近敵人多，先退'))
         elif self.enemies > self.allies + 1:
-            pick(Threat(2, 3, '附近敵 %d、友 %d｜敵多，往隊友靠' % (self.enemies, self.allies), '敵人比較多，往隊友靠'))
+            pick(Threat(2, COUNT, '附近敵 %d、友 %d｜敵多，往隊友靠' % (self.enemies, self.allies), '敵人比較多，往隊友靠'))
 
-        # 規則 A：逼近（敵人自己在動，連續兩張都更靠近我）
-        closest = None
+        # 規則 A：逼近（敵人自己在動，連續兩張都更靠近我）；120 px 內就提早報，並估算幾秒會到
+        closest, closest_eta, coming = None, math.inf, 0
         for p in red:
             d = dist(me, p)
-            if d > NEAR or (lingering(p) and d > DIVE):
+            if d > FAR or (lingering(p) and d > DIVE):
                 continue
             p1 = unique_neighbor(p, self.prev)
             if p1 is None or unique_neighbor(p1, red) != p or dist(p, p1) < 3 or dist(me, p1) - d < 4:
                 continue
             o = unique_neighbor(p1, self.older)
-            if o is not None and dist(me, o) - dist(me, p1) >= 2 and (closest is None or d < dist(me, closest)):
-                closest = p
+            if o is None or dist(me, o) - dist(me, p1) < 2:
+                continue
+            v = min(MAX_SPEED, (dist(me, o) - d) / max(0.3, t - self.older_at))
+            eta = max(0, d - 20) / max(1, v)
+            coming += 1
+            if eta < closest_eta:
+                closest, closest_eta = p, eta
         red_now = red_mask(a)
         if closest is None:   # 箭頭朝我：一張畫面就夠；有前一張時還要確定真的有靠近
             for p in red:
@@ -197,33 +207,60 @@ class Focus:
                 p1 = unique_neighbor(p, self.prev)
                 if p1 is not None and dist(me, p1) - d < 3:
                     continue
-                if closest is None or d < dist(me, closest):
-                    closest = p
+                eta = max(0, d - 20) / WALK
+                if eta < closest_eta:
+                    closest, closest_eta = p, eta
         if closest is not None:
-            near = dist(me, closest) <= CLOSE
+            d, eta = dist(me, closest), max(1, round(closest_eta))
+            near = d <= CLOSE or closest_eta <= 3
+            level = 3 if near else 2 if d <= NEAR or closest_eta <= 8 else 1
             who = label(closest) or '敵人'
-            pick(Threat(3 if near else 2, 0, direction(me, closest) + '方' + who + '接近' + ('｜很近，先退' if near else ''),
-                        direction(me, closest) + '方有敵人接近'))
+            side = direction(me, closest)
+            pick(Threat(level, APPROACH, side + '方' + who + '正過來' + ('｜很近，先退' if near else '｜約 %d 秒到' % eta),
+                        side + '方敵人過來' + ('，先退' if near else '，約%d秒' % eta)))
+        if coming >= 2 and (best is None or best.level < 3 or best.kind == COUNT):
+            best = Threat(3, APPROACH, '%d 名敵人正往你這邊｜先退往隊友' % coming, '多名敵人過來，先退')
 
         # 規則 B：附近敵人消失
         for p1 in self.prev:
             d = dist(me, p1)
-            if not 22 <= d <= NEAR + 20 or any(dist(p, p1) < 30 for p in red) or any(dist(g[0], p1) < 20 for g in self.gone):
+            if not 22 <= d <= FAR or any(dist(p, p1) < 30 for p in red) or any(dist(g[0], p1) < 20 for g in self.gone):
                 continue
             o = unique_neighbor(p1, self.older)
             toward = (o is not None and dist(me, o) - d >= 3) or (self.prev_red is not None and facing(self.prev_red, p1, me))
+            if d > NEAR + 20 and not toward:
+                continue   # 遠的只管朝我走的
             jungler = bool(jg and self.prev_at - jg[0] <= 2.5 and dist(jg[1], p1) < 25)
             i = self.prev.index(p1)
             lane = i < len(self.prev_since) and self.prev_at - self.prev_since[i] >= LANE_S
             if lane and not toward and not jungler:
                 continue   # 對線敵人退回去看不到，不算突襲
-            self.gone.append((p1, t, toward and not lane, jungler, label(p1)))
+            vx = vy = 0.0
+            if o is not None and self.prev_at > self.older_at:
+                dt = self.prev_at - self.older_at
+                vx, vy = (p1[0] - o[0]) / dt, (p1[1] - o[1]) / dt
+                sp = math.hypot(vx, vy)
+                if sp > MAX_SPEED:
+                    vx, vy = vx * MAX_SPEED / sp, vy * MAX_SPEED / sp
+            self.gone.append((p1, t, toward and not lane, jungler, label(p1), vx, vy, self.prev_at))
         self.gone = [g for g in self.gone if t - g[1] <= 8 and not any(dist(p, g[0]) < 35 for p in red)]
-        for at, since, toward, jungler, name in self.gone:
+        for at, since, toward, jungler, name, vx, vy, seen in self.gone:
             who = '打野' if jungler else (name or '敵人')
-            pick(Threat(min(3, (2 if toward else 1) + jungler), 1,
-                        '%s在你%s方消失 %d 秒%s' % (who, direction(me, at), max(1, int(t - since)), '，正往你這邊' if toward else ''),
-                        '打野在附近消失' if jungler else '附近敵人消失'))
+            level = min(3, (2 if toward else 1) + jungler)
+            guess = '，正往你這邊' if toward else ''
+            if toward and (vx or vy):
+                dt = min(6.0, t - seen)
+                q = (min(277, max(0, at[0] + vx * dt)), min(281, max(0, at[1] + vy * dt)))
+                d = dist(me, q)
+                if d <= 30:
+                    guess, level = '，可能已在你身邊草叢', 3
+                else:
+                    eta = round((d - 20) / max(WALK, math.hypot(vx, vy)))
+                    guess = '，推估約 %d 秒到' % max(1, eta)
+                    if eta <= 4:
+                        level = 3
+            pick(Threat(level, VANISH, '%s在你%s方消失 %d 秒%s' % (who, direction(me, at), max(1, int(t - since)), guess),
+                        '%s在%s方消失%s' % ('打野' if jungler else '敵人', direction(me, at), '，往你這邊' if toward else '')))
 
         # 規則 C：打野動向
         if jg:
@@ -231,21 +268,65 @@ class Focus:
             if 2 <= age <= 15 and dist(me, jg[1]) <= 120:
                 dx, dy = (jg[1][0] - jg[2][0], jg[1][1] - jg[2][1]) if jg[2] else (0, 0)
                 toward = dx * dx + dy * dy >= 16 and dx * (me[0] - jg[1][0]) + dy * (me[1] - jg[1][1]) > 0
-                pick(Threat(2 if toward else 1, 2, '打野 %d 秒前在%s%s' % (age, self.zone(jg[1]), '，正往你這邊' if toward else '，離你不遠'),
+                pick(Threat(2 if toward else 1, JUNGLER, '打野 %d 秒前在%s%s' % (age, self.zone(jg[1]), '，正往你這邊' if toward else '，離你不遠'),
                             '打野可能來抓你'))
 
         if best is not None and low and best.level < 3:
             best = Threat(best.level + 1, best.kind, '低血量｜' + best.text, best.voice)
-        if best is not None and best.level >= 3 and t >= self.quiet[best.kind]:
-            best.speak = True
-            self.quiet[best.kind] = t + 6
+
+        # 規則 E：隊友在別處開戰（自己身邊沒事時才報）
+        fight = self._fight(red, blue, me, t)
+        if fight is not None:
+            self.last_fight, self.fight_until = fight, t + 8
+        elif self.last_fight is not None and t < self.fight_until:
+            fight = Threat(self.last_fight.level, FIGHT, self.last_fight.text, self.last_fight.voice)
+        if fight is not None and (best is None or best.level < 2):
+            best = fight
+
+        # 語音：等級 3 每類 6 秒一次；等級 2 每類 10 秒一次；任兩句至少隔 2.5 秒
+        if best is not None and t - self.last_spoke >= 2.5:
+            say = best.level >= 2 if best.kind == FIGHT else (best.level >= 3 or (best.level == 2 and best.kind != COUNT))
+            if say and t >= self.quiet[best.kind]:
+                best.speak = True
+                self.quiet[best.kind] = t + (6 if best.level >= 3 else 10)
+                self.last_spoke = t
         self.threat = best
-        self._shift(red, t)
+        self._shift(red, blue, t)
         self.prev_red = red_now
         return best
 
-    def _shift(self, red, t):
-        self.older, self.prev, self.prev_at = self.prev, list(red), t
+    def _shift(self, red, blue, t):
+        self.older, self.prev, self.older_at, self.prev_at = self.prev, list(red), self.prev_at, t
+        self.older_blue, self.prev_blue = self.prev_blue, list(blue)
         if len(self.since) != len(red):
             self.since = [t] * len(red)
         self.prev_since = self.since
+
+    def _fight(self, red, blue, me, t):
+        """隊友交戰：同一團（28 px 內）有敵有友、共 3 人以上，而且剛有人加入或已經 5 人以上。"""
+        def near(ps, c, r, skip=None):
+            return sum(1 for q in ps if not (skip and dist(q, skip) <= 12) and dist(q, c) <= r)
+        best = None
+        for seed in red:
+            if dist(me, seed) <= NEAR:
+                continue
+            e, f = near(red, seed, FIGHT_R), near(blue, seed, FIGHT_R, me)
+            if e >= 1 and f >= 1 and e + f >= 3 and (best is None or e + f > best[1] + best[2]):
+                best = (seed, e, f)
+        if best is None:
+            return None
+        c, e, f = best
+        d = dist(me, c)
+        if d > FIGHT_MAX:
+            return None
+        before = near(self.older, c, FIGHT_R + 6) + near(self.older_blue, c, FIGHT_R + 6, me)
+        if before >= e + f and e + f < 5:
+            return None
+        place = self.zone(c)
+        if t < self.fight_quiet.get(place, -1e9):
+            return None
+        self.fight_quiet[place] = t + 25
+        advice = '可以去支援' if f >= e else '敵多，別單獨進場' if e > f + 1 else '靠過去先看'
+        short = '可以支援' if f >= e else '敵人多，別單獨去' if e > f + 1 else '先靠過去看'
+        return Threat(2 if e + f >= 4 else 1, FIGHT, '%s開戰：友 %d、敵 %d｜離你約 %d 秒，%s' % (place, f, e, max(1, round(d / WALK)), advice),
+                      place + '開戰，' + short)

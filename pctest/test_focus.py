@@ -23,8 +23,8 @@ t=f.update([(165,150)],[],a,2.4);assert t and t.kind==0 and t.level==3 and t.spe
 t=f.update([(150,150)],[],a,3.1);assert t and not t.speak
 f=Focus(zone);t=f.update([(160,140),(150,180)],[],a,1);assert t.level==3 and t.kind==3
 f=Focus(zone);t=f.update([(160,140),(150,180)],[(120,150),(100,130),(90,170)],a,1);assert t is None and f.allies==2
-f=Focus(zone);f.update([(200,150)],[],a,1.0);f.update([(185,150)],[],a,1.7);t=f.update([],[],a,2.4)
-assert t.kind==1 and t.level==2 and '往你這邊' in t.text,t.text
+f=Focus(zone);f.update([(220,150)],[],a,1.0);f.update([(212,150)],[],a,1.7);t=f.update([],[],a,2.4)
+assert t.kind==1 and t.level==2 and '推估約' in t.text and t.speak,t.text
 now=3.1
 while now<=10.1:assert f.update([],[],a,now);now+=.7
 assert f.update([],[],a,10.8) is None
@@ -59,4 +59,19 @@ f=Focus(zone);now=1.0
 for x in xs:f.update([(x,150)],[],a,now);now+=0.7
 f.update([(165,150)],[],a,now);now+=0.7
 d=f.update([(152,150)],[],a,now);assert d and d.kind==0,d
+# 消失的敵人照速度往前推：幾秒後到我身邊就升最高級
+f=Focus(zone);f.update([(220,150)],[],a,1.0);f.update([(212,150)],[],a,1.7);now=2.4
+while now<=7.4:t=f.update([],[],a,now);now+=.7
+assert t and t.level==3 and ('身邊草叢' in t.text or '推估約' in t.text),t and t.text
+# 提早預警：115 px 外朝我走就報「約 N 秒到」；兩人同時過來直接最高級
+f=Focus(zone);assert f.update([(240,150)],[],a,1.0) is None;assert f.update([(234,150)],[],a,1.7) is None
+t=f.update([(228,150)],[],a,2.4);assert t and t.kind==0 and '秒到' in t.text,t and t.text
+f=Focus(zone);f.update([(200,150),(120,60)],[],a,1.0);f.update([(192,150),(120,68)],[],a,1.7)
+t=f.update([(184,150),(120,76)],[],a,2.4);assert t and t.level==3 and t.text.startswith('2 名敵人'),t and t.text
+# 隊友在別處開戰：1 對 1 不報；有人加入變 2 對 2 才報，之後幾秒持續顯示但不重播
+f=Focus(zone);me=(120,150)
+assert f.update([(200,60)],[me,(190,62)],a,1.0) is None and f.update([(200,60)],[me,(190,62)],a,1.7) is None
+t=f.update([(200,60),(205,70)],[me,(190,62),(195,55)],a,2.4)
+assert t and t.kind==4 and t.level==2 and t.speak and '友 2、敵 2' in t.text and '可以去支援' in t.text,t and t.text
+t=f.update([(200,60),(205,70)],[me,(190,62),(195,55)],a,3.1);assert t and t.kind==4 and not t.speak
 print('PC focus: all checks passed')

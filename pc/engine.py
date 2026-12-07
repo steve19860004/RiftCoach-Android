@@ -120,7 +120,8 @@ class Engine:
   elif us>them:reason='局部人多';advice='回看人數優勢是否轉成塔或物件。若追擊跨過無視野入口，檢查有沒有錯過轉線時機。'
   else:reason='人數接近';advice='回看第一輪控制交給誰、後排是否能跟上，並比較先消耗與直接接戰。'
   if pit:advice+=' 對照重擊是否可用，以及中路兵線誰先推完。'
-  if threat and threat.level>=2:reason='突襲提醒';advice='當時提醒：'+threat.text+'。回看你是先退還是繼續留在原地，以及有沒有隊友能支援。'
+  if threat and threat.level>=2 and threat.kind==4:reason='開戰提醒';advice='當時提醒：'+threat.text+'。回看你有沒有及時趕到、到場時人數是否有利。'
+  elif threat and threat.level>=2:reason='突襲提醒';advice='當時提醒：'+threat.text+'。回看你是先退還是繼續留在原地，以及有沒有隊友能支援。'
   hero=tips([self.hero]+['']*4+[self.foe],self.hero,phase,roles)
   return dict(t=round(t,1),game=game,hero=self.hero,phase=phase,reason=reason,snap=snap,trend=trend,advice=advice,heroTip='\n'.join(hero),features=[us,them,min(2,max(-2,change))*.5,int(pit)],area=area,threat=threat.level if threat else 0),snap
  def who(self,a,p):

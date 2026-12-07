@@ -100,11 +100,12 @@ public class FocusTest {
 
     @Test public void vanishedEnemyTowardMe(){
         Focus f=new Focus();int[] p=withRing(120,150);
-        f.update(List.of(m(200,150)),List.of(),p,1000,null,false,null,-1);
-        f.update(List.of(m(185,150)),List.of(),p,1700,null,false,null,-1);
+        f.update(List.of(m(220,150)),List.of(),p,1000,null,false,null,-1);
+        f.update(List.of(m(212,150)),List.of(),p,1700,null,false,null,-1);
         Focus.Threat t=f.update(List.of(),List.of(),p,2400,null,false,null,-1);
         assertNotNull(t);assertEquals(1,t.kind);assertEquals(2,t.level);
-        assertTrue(t.text,t.text.contains("右方消失")&&t.text.contains("往你這邊"));
+        assertTrue(t.text,t.text.contains("右方消失")&&t.text.contains("推估約"));
+        assertTrue(t.speak);   // 等級 2 也會播語音
         for(long now=3100;now<=10100;now+=700)assertNotNull(f.update(List.of(),List.of(),p,now,null,false,null,-1));
         assertNull(f.update(List.of(),List.of(),p,10800,null,false,null,-1));
     }
@@ -149,6 +150,48 @@ public class FocusTest {
         f.update(List.of(m(165,150)),List.of(),p,now,null,false,null,-1);now+=700;
         Focus.Threat dive=f.update(List.of(m(152,150)),List.of(),p,now,null,false,null,-1);
         assertNotNull(dive);assertEquals(0,dive.kind);
+    }
+
+    @Test public void predictsVanishedEnemyArrival(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        f.update(List.of(m(220,150)),List.of(),p,1000,null,false,null,-1);
+        f.update(List.of(m(212,150)),List.of(),p,1700,null,false,null,-1);
+        Focus.Threat t=null;
+        for(long now=2400;now<=7400;now+=700)t=f.update(List.of(),List.of(),p,now,null,false,null,-1);
+        assertNotNull(t);assertEquals(3,t.level);
+        assertTrue(t.text,t.text.contains("身邊草叢")||t.text.contains("推估約"));
+    }
+
+    @Test public void earlyWarningWithEta(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        // 115 px 外每 0.7 秒走 6 px：以前不會報，現在先報「約 N 秒到」
+        assertNull(f.update(List.of(m(240,150)),List.of(),p,1000,null,false,null,-1));
+        assertNull(f.update(List.of(m(234,150)),List.of(),p,1700,null,false,null,-1));
+        Focus.Threat t=f.update(List.of(m(228,150)),List.of(),p,2400,null,false,null,-1);
+        assertNotNull(t);assertEquals(0,t.kind);
+        assertTrue(t.text,t.text.contains("秒到"));
+        // 兩個敵人同時朝我走：直接最高級
+        f=new Focus();
+        f.update(List.of(m(200,150),m(120,60)),List.of(),p,1000,null,false,null,-1);
+        f.update(List.of(m(192,150),m(120,68)),List.of(),p,1700,null,false,null,-1);
+        t=f.update(List.of(m(184,150),m(120,76)),List.of(),p,2400,null,false,null,-1);
+        assertNotNull(t);assertEquals(3,t.level);assertTrue(t.text,t.text.startsWith("2 名敵人"));
+    }
+
+    @Test public void allyFightElsewhere(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        // 上路 1 對 1（2 人）不算開戰
+        List<MapAlerts.Mark> red=List.of(m(200,60)),blue=List.of(m(120,150),m(190,62));
+        assertNull(f.update(red,blue,p,1000,null,false,null,-1));
+        assertNull(f.update(red,blue,p,1700,null,false,null,-1));
+        // 敵方打野加入、我方也來一人：4 人，開戰提醒
+        Focus.Threat t=f.update(List.of(m(200,60),m(205,70)),List.of(m(120,150),m(190,62),m(195,55)),p,2400,null,false,null,-1);
+        assertNotNull(t);assertEquals(Focus.FIGHT,t.kind);assertEquals(2,t.level);
+        assertTrue(t.text,t.text.contains("開戰")&&t.text.contains("友 2、敵 2")&&t.text.contains("可以去支援"));
+        assertTrue(t.speak);
+        // 之後幾秒繼續顯示，但不再重播
+        Focus.Threat again=f.update(List.of(m(200,60),m(205,70)),List.of(m(120,150),m(190,62),m(195,55)),p,3100,null,false,null,-1);
+        assertNotNull(again);assertEquals(Focus.FIGHT,again.kind);assertFalse(again.speak);
     }
 
     @Test public void quietInBaseOrWithoutPosition(){

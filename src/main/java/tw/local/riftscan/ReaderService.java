@@ -204,11 +204,11 @@ public class ReaderService extends AccessibilityService {
         java.util.List<MapAlerts.Mark> blue=mapAlerts.cacheBlue==null?java.util.List.of():mapAlerts.cacheBlue;
         Focus.Threat t=focus.update(red,blue,mapPixels,now,field,field.low>=2,jungle::who,game);
         review.focus=true;
-        if(t!=null){activeUntil=now+7500;if(t.level>=2)dangerUntil=now+3000;}
+        if(t!=null){activeUntil=now+7500;if(t.level>=2&&t.kind!=Focus.FIGHT)dangerUntil=now+3000;}
         if(t!=null&&t.speak){
             boolean sounded=config.getBoolean("voice",true)&&speaker.say(this,voice,t.voice);
             if(sounded)voice.last=now;
-            config.edit().putString("lastAlert","最近突襲提醒："+t.text+" "+(sounded?"已播放":"未播放")+"｜"+MatchHud.time(Math.max(0,game))).apply();
+            config.edit().putString("lastAlert",(t.kind==Focus.FIGHT?"最近開戰提醒：":"最近突襲提醒：")+t.text+" "+(sounded?"已播放":"未播放")+"｜"+MatchHud.time(Math.max(0,game))).apply();
         }
         review.threat(game,t);
         DragonPlan plan=mapAlerts.plan;
