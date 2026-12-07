@@ -61,4 +61,38 @@ public class SpellTimerTest {
         assertEquals(0,s.board(q,W,0));
         assertEquals("",s.line(0));
     }
+    /** 2026-12-07 實機記分板截圖（2376 × 1080 縮成 1100 × 500）的敵方召喚師技能欄，x 520～590、y 100～450。 */
+    static int[] realBoard()throws Exception{
+        java.awt.image.BufferedImage im=javax.imageio.ImageIO.read(SpellTimerTest.class.getResourceAsStream("/board_spells.png"));
+        int[] p=new int[W*H];
+        for(int y=0;y<im.getHeight();y++)for(int x=0;x<im.getWidth();x++)p[(100+y)*W+520+x]=im.getRGB(x,y);
+        return p;
+    }
+    static int[] flashBin()throws Exception{
+        byte[] b=java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/res/raw/flash.bin"));
+        int[] r=new int[b.length];for(int i=0;i<b.length;i++)r[i]=b[i]&255;return r;
+    }
+
+    @Test public void realScoreboardAllFlashReady()throws Exception{
+        SpellTimer s=new SpellTimer();s.flashRef=flashBin();
+        int[] p=realBoard();
+        assertEquals(5,s.board(p,W,1000));
+        for(int i=0;i<5;i++){assertEquals("row "+i,1,s.slotOf[i]);assertEquals(0,s.left(i,1000));}
+        for(int i=0;i<5;i++)assertEquals("row "+i,0,SpellTimer.sweep(p,W,SpellTimer.X,SpellTimer.Y0+SpellTimer.ROW*i+SpellTimer.SLOT,SpellTimer.R),.03);
+    }
+
+    @Test public void realIconGreyedSector()throws Exception{
+        SpellTimer s=new SpellTimer();s.flashRef=flashBin();
+        int[] p=realBoard();
+        s.board(p,W,1000);   // 先認到閃現在下格
+        int cx=SpellTimer.X,cy=SpellTimer.Y0+SpellTimer.ROW*1+SpellTimer.SLOT;
+        for(int y=-12;y<=12;y++)for(int x=-12;x<=12;x++){
+            double a=Math.atan2(x,-y);if(a<0)a+=2*Math.PI;
+            if(a<.6*2*Math.PI){int c=p[(cy+y)*W+cx+x];int v=(((c>>16)&255)*30+((c>>8)&255)*59+(c&255)*11)/100*6/10;p[(cy+y)*W+cx+x]=0xff000000|v<<16|v<<8|v;}
+        }
+        assertEquals(.6,SpellTimer.sweep(p,W,cx,cy,SpellTimer.R),.06);
+        s.board(p,W,5000);
+        assertEquals(90,s.left(1,5000),9);
+        assertEquals(0,s.left(0,5000));
+    }
 }

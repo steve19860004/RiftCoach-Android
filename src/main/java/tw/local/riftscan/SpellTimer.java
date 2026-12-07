@@ -8,7 +8,7 @@ package tw.local.riftscan;
  */
 final class SpellTimer {
     static final int FLASH_CD=150;
-    /** 敵方 5 列召喚師技能圖示中心：x = 552，上格 y = 126 + 68 × 列，下格再 +26（待實機截圖校準）。 */
+    /** 敵方 5 列召喚師技能圖示中心：x = 552，上格 y = 126 + 68 × 列，下格再 +26（2026-12-07 實機記分板截圖確認）。 */
     static final int X=552,Y0=126,ROW=68,SLOT=26,R=10;
     static final int BINS=36;
 
