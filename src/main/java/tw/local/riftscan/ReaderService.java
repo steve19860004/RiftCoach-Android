@@ -18,7 +18,7 @@ public class ReaderService extends AccessibilityService {
     Names names; Jungle jungle;
     MatchHud match;
     final Voice voice=new Voice(); final MapAlerts mapAlerts=new MapAlerts();
-    final Focus focus=new Focus(); final Speaker speaker=new Speaker(); final Timing timing=new Timing();
+    final Focus focus=new Focus(); final Speaker speaker=new Speaker(); final Timing timing=new Timing(); final SpellTimer spells=new SpellTimer();
     Radar radar; TextView flashButton; int radarLevel; boolean radarWanted;
     String threatTip=""; long threatTipAt=-100000;
     final int[] mapPixels=new int[MapAlerts.W*MapAlerts.H];
@@ -90,7 +90,7 @@ public class ReaderService extends AccessibilityService {
         AccessibilityNodeInfo node=getRootInActiveWindow();if(node==null)return false;
         return "com.riotgames.league.wildrifttw".contentEquals(String.valueOf(node.getPackageName()));
     }
-    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
+    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);loadFlash();h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
     public void onAccessibilityEvent(AccessibilityEvent event){}
     public void onInterrupt(){hide();}
     /** Records an unexpected failure so 「檢查服務與辨識速度」 can show it instead of failing silently. */
@@ -229,6 +229,13 @@ public class ReaderService extends AccessibilityService {
         if(!text.contentEquals(flashButton.getText()))flashButton.setText(text);
         flashButton.setAlpha(left>0?1f:.55f);
     }
+    /** 閃現圖示樣本（res/raw/flash.bin，15 × 15 × 3）；沒有樣本時不計敵方閃現。 */
+    void loadFlash(){
+        int id=getResources().getIdentifier("flash","raw",getPackageName());if(id==0)return;
+        try(java.io.DataInputStream s=new java.io.DataInputStream(getResources().openRawResource(id))){
+            int[] r=new int[675];for(int i=0;i<675;i++)r[i]=s.readUnsignedByte();spells.flashRef=r;
+        }catch(java.io.IOException e){report("閃現樣本載入",e);}
+    }
     long hudAt;
     /** 對局結束（遊戲畫面消失 15 秒以上）時，用一句話報本局被抓幾次、提醒提前幾秒。每局只報一次。 */
     void endSummary(SharedPreferences cfg){
@@ -282,6 +289,9 @@ public class ReaderService extends AccessibilityService {
         timing.flashCd=config.getInt("flashCd",150);
         if(timing.flashReady(now)&&!busyVoice&&config.getBoolean("voice",true)&&speaker.say(this,voice,"閃現好了"))voice.last=now;
         updateFlash(config,now);
+        spells.haste=config.getInt("summonerHaste",0);
+        int ready=spells.justReady(now);
+        if(ready>=0&&!busyVoice&&config.getBoolean("voice",true)&&speaker.say(this,voice,"對面"+spells.name(ready).replace(" ","")+"閃現好了")){voice.last=now;busyVoice=true;}
         DragonPlan plan=mapAlerts.plan;
         boolean atPit=focus.me!=null&&mapAlerts.pitSide!=0&&!plan.text.isEmpty()&&DragonPlan.near(focus.me,mapAlerts.pitSide);
         review.frame(game,field,mapAlerts.pitLeft,mapAlerts.pitSide,atPit?plan.cue:-1,now);
@@ -293,6 +303,7 @@ public class ReaderService extends AccessibilityService {
         StringBuilder out=new StringBuilder(head);
         if(obj!=null&&(t==null||t.kind>=Focus.FIGHT||t.level<3))out.append("\n").append(obj.text);
         int fl=timing.flashLeft(now);if(fl>0)out.append("\n閃現 ").append(fl).append(" 秒");
+        String foeFlash=spells.line(now);if(!foeFlash.isEmpty())out.append("\n").append(foeFlash);
         if(atPit)out.append("\n").append(plan.text);
         if(!field.lane.isEmpty()&&focus.me!=null&&field.lane.startsWith(MapAlerts.ZONES[MapAlerts.zone(focus.me)]))out.append("\n").append(field.lane).append("｜你這路，留意回防");
         String brief=match.brief(game);if(!brief.isEmpty())out.append("\n").append(brief);
@@ -350,7 +361,7 @@ public class ReaderService extends AccessibilityService {
                     if(!board&&config.getBoolean("mapAlerts",true)){small.getPixels(hudPixels,19*900+192,900,192,19,100,14);small.getPixels(hudPixels,148*900+425,900,425,148,73,25);jungle.field.hud(hudPixels);} if(small!=im)small.recycle();
                     long now=SystemClock.elapsedRealtime();
                     int clock=match.readClock(im);
-                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();threatTip="";seen=false;lastBoard=0;}
+                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();spells.newMatch();threatTip="";seen=false;lastBoard=0;}
                     hud=hud||match.current(now)>=0;
                     if(hud||board)hudAt=now;else if(now-hudAt>15000)endSummary(config);
                     String hint="";compact="";
@@ -398,7 +409,7 @@ public class ReaderService extends AccessibilityService {
                         seen=true;lastBoard=now;
                         int boardTime=match.boardTime(clock,frameAt);
                         owned[0]=null;
-                        worker.submit(()->{BoardStats[] stats={null};String msg;int[] pits={-1,-1};try{pits=names.readPits(im);msg=names.read(im);jungle.board(im,msg);try{stats[0]=BoardStats.read(names,im,msg);}catch(Exception e){report("記分板統計",e);}}catch(Exception e){report("記分板讀名",e);msg="讀名失敗，請重新開啟記分板。";}finally{im.recycle();}
+                        worker.submit(()->{BoardStats[] stats={null};String msg;int[] pits={-1,-1};try{pits=names.readPits(im);msg=names.read(im);jungle.board(im,msg);if(config.getBoolean("enemyFlash",true)&&spells.ready()){try{Bitmap sb=Bitmap.createScaledBitmap(im,1100,500,true);int[] sp=new int[550000];sb.getPixels(sp,0,1100,0,0,1100,500);if(sb!=im)sb.recycle();long t0=SystemClock.elapsedRealtime();h.post(()->spells.board(sp,1100,t0));}catch(RuntimeException e){report("敵方閃現",e);}}try{stats[0]=BoardStats.read(names,im,msg);}catch(Exception e){report("記分板統計",e);}}catch(Exception e){report("記分板讀名",e);msg="讀名失敗，請重新開啟記分板。";}finally{im.recycle();}
                             final int[] timers=pits;final String report=msg;h.post(()->{busy=false;if(stopped)return;
                                 getSharedPreferences("scan",0).edit().putString("last",report).apply();
                                 match.sync(boardTime,timers); if(stats[0]!=null)review.board(boardTime,stats[0]);
@@ -406,7 +417,7 @@ public class ReaderService extends AccessibilityService {
                                 if(lines.length>3){getSharedPreferences("scan",0).edit().putString("boardReport",report).apply();applyOpponent();}
                                 for(String line:lines)if(line.startsWith("敵方　")){
                                     String[] foes=line.substring(3).split("、");
-                                    for(int i=0;i<5&&i<foes.length;i++)focus.enemyNames[i]=foes[i];
+                                    for(int i=0;i<5&&i<foes.length;i++){focus.enemyNames[i]=foes[i];spells.names[i]=foes[i];}
                                     threatTip=names.threats(myHero(),foes);threatTipAt=SystemClock.elapsedRealtime();
                                 }
                                 if(inGame()&&stats[0]!=null)config.edit().putString("last",report+"\n"+stats[0].summary()).apply();

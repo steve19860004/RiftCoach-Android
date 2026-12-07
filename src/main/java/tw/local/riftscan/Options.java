@@ -33,6 +33,8 @@ final class Options {
   toggle(h,p,"flashButton","「閃」按鈕：交閃現後點一下，冷卻好了語音提醒",true);
   slider(h,p,"flashCd","閃現冷卻秒數（裝備或符文減冷卻時調低）",60,300,150);
   toggle(h,p,"endSummary","每局結束顯示一句話復盤",true);
+  toggle(h,p,"enemyFlash","敵方閃現計時：開記分板時量反灰扇形，好了語音提醒",true);
+  slider(h,p,"summonerHaste","敵方召喚師技能急速（讀不到裝備時的預設）",0,50,0);
   h.label(p,"小雷達以你為中心：紅點是看得到的敵人、紅色虛線圈是消失敵人推估現在的位置、綠色箭頭是建議撤退方向、黃色是隊友開戰的地方。「閃」按鈕可以拖到不擋操作的位置；交閃現後點一下開始倒數，3 秒內再點一下取消。本 App 只看畫面並提醒，不會替你操作或施放技能。",14);
   choice(h,p,"style","顯示模式",new String[]{"戰術","極簡","純語音"},0);
   Button cases=new Button(h);cases.setText("個人戰例｜前後小地圖與相似對局");cases.setOnClickListener(v->Coach.show(h));p.addView(cases);
