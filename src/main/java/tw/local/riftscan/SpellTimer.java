@@ -21,11 +21,13 @@ final class SpellTimer {
     /** 兩次開記分板量到的扇形變化 ÷ 經過時間＝實際轉速，反推這個人真正的閃現總冷卻（秒，0 = 還沒量到）。 */
     final double[] measured=new double[5],lastF={-1,-1,-1,-1,-1};
     final long[] lastAt=new long[5];
+    /** Require two consecutive unexpected increases before declaring a new cooldown cycle. */
+    final int[] pendingCycle=new int[5];
     /** 每列閃現在上格（0）還是下格（1）；一局內不會變，認到一次就記住。 */
     final int[] slotOf={-1,-1,-1,-1,-1};
     String[] names=new String[5];
 
-    void newMatch(){java.util.Arrays.fill(readyAt,-1);java.util.Arrays.fill(measured,0);java.util.Arrays.fill(lastF,-1);java.util.Arrays.fill(slotOf,-1);java.util.Arrays.fill(said,false);names=new String[5];}
+    void newMatch(){java.util.Arrays.fill(readyAt,-1);java.util.Arrays.fill(measured,0);java.util.Arrays.fill(lastF,-1);java.util.Arrays.fill(pendingCycle,0);java.util.Arrays.fill(slotOf,-1);java.util.Arrays.fill(said,false);names=new String[5];}
     boolean ready(){return flashRef!=null;}
     int total(){return Math.round(FLASH_CD*100f/(100+Math.max(0,haste)));}
     /** 這一列的總冷卻：量得到轉速就用轉速，否則用 150 秒套召喚師技能急速。 */
@@ -86,8 +88,14 @@ final class SpellTimer {
             double f=sweep(p,w,X,y+slot*SLOT,R);
             if(f<0)continue;
             seen++;
-            if(f<.03){readyAt[i]=0;said[i]=true;lastF[i]=-1;}
+            if(f<.03){readyAt[i]=0;said[i]=true;lastF[i]=-1;pendingCycle[i]=0;}
             else{
+                // A true new cooldown raises the grey sector sharply. A single spike can be a bad screenshot.
+                // Do not modify the previously trusted countdown until a second measurement confirms it.
+                if(lastF[i]>=0 && f>lastF[i]+.20){
+                    if(++pendingCycle[i]<2)continue;
+                    measured[i]=0;readyAt[i]=-1;said[i]=false;lastF[i]=-1;pendingCycle[i]=0;
+                }else pendingCycle[i]=0;
                 // 轉速：同一次冷卻中前後兩次的比例變化（比例要變小、間隔至少 5 秒）
                 if(lastF[i]>f+.03&&now-lastAt[i]>=5000){
                     double t=(now-lastAt[i])/1000.0/(lastF[i]-f);
