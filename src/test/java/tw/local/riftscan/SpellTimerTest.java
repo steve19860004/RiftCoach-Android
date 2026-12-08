@@ -62,9 +62,10 @@ public class SpellTimerTest {
         assertEquals("",s.line(0));
     }
     /** 2026-12-07 實機記分板截圖（2376 × 1080 縮成 1100 × 500）的敵方召喚師技能欄，x 520～590、y 100～450。 */
-    static int[] realBoard()throws Exception{
+    static int[] realBoard()throws Exception{return rgb("board_spells.rgb");}
+    static int[] rgb(String file)throws Exception{
         // 原始 RGB 位元組（70 × 350），不用 javax.imageio：Android 單元測試編譯時沒有它
-        byte[] b=java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/test/resources/board_spells.rgb"));
+        byte[] b=java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/test/resources/"+file));
         int w=70,h=b.length/3/w;
         int[] p=new int[W*H];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){int k=(y*w+x)*3;p[(100+y)*W+520+x]=0xff000000|(b[k]&255)<<16|(b[k+1]&255)<<8|(b[k+2]&255);}
@@ -96,5 +97,16 @@ public class SpellTimerTest {
         s.board(p,W,5000);
         assertEquals(90,s.left(1,5000),9);
         assertEquals(0,s.left(0,5000));
+    }
+
+    /** 2026-12-08 實機：第 4 列（尤娜拉）陣亡，兩個召喚師技能都整個反灰，不能當成剛交閃現。 */
+    @Test public void deadEnemyIsNotFlashUsed()throws Exception{
+        SpellTimer s=new SpellTimer();s.flashRef=flashBin();
+        s.board(realBoard(),W,0);             // 這局之前已認到每列閃現在哪一格
+        int[] p=rgb("board_dead.rgb");
+        s.board(p,W,1000);
+        for(int i=0;i<5;i++)if(i!=3)assertEquals("row "+i,0,s.left(i,1000));
+        assertTrue(s.left(3,1000)<=0);
+        assertEquals("",s.line(1000));
     }
 }

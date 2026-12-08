@@ -38,7 +38,7 @@ public class ReaderService extends AccessibilityService {
     long lastBoard=0;
     TextView bubble;
     LinearLayout timerPanel;
-    boolean noCapture=true;
+    boolean noCapture=false;
     int manual=-1;
     long manualAt;
     static int textTime(CharSequence text){
@@ -105,9 +105,11 @@ public class ReaderService extends AccessibilityService {
     String compact=""; Coach coach=new Coach(); Review review; long cleared; int[] hudPixels=new int[900*409];
     void detachBubble(){if(bubble!=null){getSystemService(WindowManager.class).removeViewImmediate(bubble);bubble=null;}}
     void style(TextView v,SharedPreferences s){
-        Opacity.apply(v,s);v.setTextSize(s.getInt("font",13));v.setMaxWidth((int)(s.getInt("width",310)*getResources().getDisplayMetrics().density));
+        Opacity.apply(v,s);v.setTextSize(s.getInt("font",13));v.setMaxWidth((int)(s.getInt("width",380)*getResources().getDisplayMetrics().density));
         boolean danger=SystemClock.elapsedRealtime()<dangerUntil;
-        v.setAlpha(!noCapture&&s.getBoolean("fade",true)&&!danger?.48f:1f);
+        // 2026-12-08 實機截圖：疊在遊戲畫面上太淡看不清楚，淡化改 0.68 並加黑色描邊陰影
+        v.setShadowLayer(4f,0f,1f,0xff000000);
+        v.setAlpha(!noCapture&&s.getBoolean("fade",true)&&!danger?.68f:1f);
         if(danger&&s.getBoolean("fade",true))v.setTextColor(0xffffffff);
     }
     void display(String message){
@@ -117,7 +119,7 @@ public class ReaderService extends AccessibilityService {
         if(mode==1)message=compact.isEmpty()?message.split("\n")[0]:compact;
         if(bubble!=null){if(!message.contentEquals(bubble.getText()))bubble.setText(message);style(bubble,cfg);applyRadar(cfg,mode);return;}
         bubble=new TextView(this);bubble.setText(message);bubble.setTextColor(-1);
-        bubble.setMaxWidth((int)(310*getResources().getDisplayMetrics().density));bubble.setTextSize(13);style(bubble,cfg);bubble.setPadding(14,8,14,8);
+        bubble.setMaxWidth((int)(380*getResources().getDisplayMetrics().density));bubble.setTextSize(13);style(bubble,cfg);bubble.setPadding(14,8,14,8);
         WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
@@ -287,11 +289,12 @@ public class ReaderService extends AccessibilityService {
         boolean busyVoice=t!=null&&t.speak;
         if(obj!=null&&obj.speak&&!busyVoice&&config.getBoolean("voice",true)){busyVoice=speaker.say(this,voice,obj.voice);if(busyVoice)voice.last=now;}
         timing.flashCd=config.getInt("flashCd",150);
-        if(timing.flashReady(now)&&!busyVoice&&config.getBoolean("voice",true)&&speaker.say(this,voice,"閃現好了"))voice.last=now;
+        // 閃現好了：這一幀語音被別的提醒佔用時先不消耗，下一幀再播，不會漏報
+        if(!busyVoice&&config.getBoolean("voice",true)&&timing.flashReady(now)&&speaker.say(this,voice,"閃現好了")){voice.last=now;busyVoice=true;}
         updateFlash(config,now);
         spells.haste=config.getInt("summonerHaste",0);
-        int ready=spells.justReady(now);
-        if(ready>=0&&!busyVoice&&config.getBoolean("voice",true)&&speaker.say(this,voice,"對面"+spells.name(ready).replace(" ","")+"閃現好了")){voice.last=now;busyVoice=true;}
+        int ready=busyVoice||!config.getBoolean("voice",true)?-1:spells.justReady(now);
+        if(ready>=0&&speaker.say(this,voice,"對面"+spells.name(ready).replace(" ","")+"閃現好了")){voice.last=now;busyVoice=true;}
         DragonPlan plan=mapAlerts.plan;
         boolean atPit=focus.me!=null&&mapAlerts.pitSide!=0&&!plan.text.isEmpty()&&DragonPlan.near(focus.me,mapAlerts.pitSide);
         review.frame(game,field,mapAlerts.pitLeft,mapAlerts.pitSide,atPit?plan.cue:-1,now);
@@ -321,13 +324,13 @@ public class ReaderService extends AccessibilityService {
                 long tickAt=SystemClock.elapsedRealtime();
         SharedPreferences config=getSharedPreferences("scan",0);
         int wait=Options.delay(config,getSystemService(PowerManager.class),tickAt<activeUntil);
-                boolean fast=config.getBoolean("urgent",true)&&config.getBoolean("mapAlerts",true)&&!config.getBoolean("noCapture",true);
+                boolean fast=config.getBoolean("urgent",true)&&config.getBoolean("mapAlerts",true)&&!false;
         int heat=getSystemService(PowerManager.class).getCurrentThermalStatus();
         if(fast&&heat<PowerManager.THERMAL_STATUS_MODERATE&&!getSystemService(PowerManager.class).isPowerSaveMode()&&config.getInt("speed",1)!=0)wait=config.getInt("speed",1)==2?450:600;
         h.postDelayed(tick,wait);
         if(tickAt-pulse>4000){pulse=tickAt;config.edit().putLong("pulse",System.currentTimeMillis()).putString("status","取樣間隔 "+wait+" 毫秒｜"+(busy?"處理中":noCapture?"不擷取":"自動辨識")+"｜熱狀態 "+getSystemService(PowerManager.class).getCurrentThermalStatus()).apply();}
         if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){coach.clear();if(seen||bubble!=null){review.save();endSummary(config);}mapAlerts.reset();focus.reset();hide();seen=false;return;}
-        boolean chosen=getSharedPreferences("scan",0).getBoolean("noCapture",true);
+        boolean chosen=false;
         if(chosen!=noCapture){hide();noCapture=chosen;manual=-1;match.confirmed=-1;match.previous=-1;java.util.Arrays.fill(match.pitDue,-1);match.roleTip="";}
         if(noCapture){
             long now=SystemClock.elapsedRealtime();int value=accessibleClock();
@@ -346,7 +349,7 @@ public class ReaderService extends AccessibilityService {
             public void onSuccess(ScreenshotResult result){
                 Bitmap[] owned={null};
                 try(HardwareBuffer buffer=result.getHardwareBuffer()){
-                    if(stopped||!inGame()||getSharedPreferences("scan",0).getBoolean("noCapture",true)){busy=false;return;}
+                    if(stopped||!inGame()||false){busy=false;return;}
                     long received=SystemClock.elapsedRealtime();
                     if(received-requested>2000){busy=false;return;}
                     long frameAt=requested+(received-requested)/2;
@@ -404,7 +407,7 @@ public class ReaderService extends AccessibilityService {
                         if(plan.text.isEmpty()&&hint.isEmpty()&&fresh&&!review.tip.isEmpty())hint=review.tip;if(warning){compact=(alarm.close?"注意附近｜":"新紅點｜")+MapAlerts.ZONES[alarm.zone];hint=compact;display(compact);im.recycle();busy=false;return;}
                         }
                     }else{mapAlerts.reset();focus.reset();if(!hud)hideFlash();}
-                    if(board){detachBubble();}else if(focusOn&&mapOn&&hud){display(hint);}else if(hud&&!board&&!mapAlerts.plan.text.isEmpty()){display(hint);}else if(hud||board){display((jungle.label.isEmpty()?"":jungle.label+"\n")+match.message(now)+(hint.isEmpty()?"":"\n"+hint));}else{hide();}
+                    if(board){detachBubble();activeUntil=now+7500;}else if(focusOn&&mapOn&&hud){display(hint);}else if(hud&&!board&&!mapAlerts.plan.text.isEmpty()){display(hint);}else if(hud||board){display((jungle.label.isEmpty()?"":jungle.label+"\n")+match.message(now)+(hint.isEmpty()?"":"\n"+hint));}else{hide();}
                     if(board&&(!seen||now-lastBoard>8000)&&now-lastBoard>3000){detachBubble();
                         seen=true;lastBoard=now;
                         int boardTime=match.boardTime(clock,frameAt);

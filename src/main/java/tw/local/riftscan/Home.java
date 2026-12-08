@@ -28,11 +28,8 @@ public class Home extends Activity {
         voice.setOnCheckedChangeListener((v,on)->getSharedPreferences("scan",0).edit().putBoolean("voice",on).apply());
         Button demo=new Button(this);demo.setText("試聽上半河道提醒");p.addView(demo);
         demo.setOnClickListener(v->{if(!preview.play(this,3))Toast.makeText(this,"播放失敗，請檢查媒體音量",Toast.LENGTH_SHORT).show();});
-        label(p,"播報新出現的敵方紅點，河道提醒插眼，野區提醒掃眼。每次至少間隔 6 秒，同區 20 秒。開記分板找敵方重擊，再比對小地圖頭像。打野語音優先，最快間隔 3.5 秒。無法確認實際眼位。需啟用無障礙和紅點提醒，並關閉完全不擷取。",15);
-        label(p,"龍團分析｜倒數 60 秒內，比較龍坑附近連續出現的標記。自動擷取時，輕點浮窗輪流切換上坑、下坑、未指定，未指定會並列兩側。首龍依 6:00 估算，後續請開記分板同步。未露面、血量、重擊冷卻與眼位都需自行確認。",15); Button pitDemo=new Button(this);pitDemo.setText("試聽龍團風險");pitDemo.setOnClickListener(v->preview.play(this,19));p.addView(pitDemo); CheckBox privacy=new CheckBox(this);privacy.setText("完全不擷取遊戲畫面");
-        privacy.setChecked(getSharedPreferences("scan",0).getBoolean("noCapture",true));p.addView(privacy);
-        label(p,"不擷取模式會嘗試讀取系統時鐘文字。若遊戲未提供，點遊戲浮窗同步時間；每局重新同步。關閉此選項可在手機上自動辨識時鐘與記分板。",15);
-        privacy.setOnCheckedChangeListener((v,on)->getSharedPreferences("scan",0).edit().putBoolean("noCapture",on).apply());
+        label(p,"播報新出現的敵方紅點，河道提醒插眼，野區提醒掃眼。每次至少間隔 6 秒，同區 20 秒。開記分板找敵方重擊，再比對小地圖頭像。打野語音優先，最快間隔 3.5 秒。無法確認實際眼位。需啟用無障礙和紅點提醒。",15);
+        label(p,"龍團分析｜倒數 60 秒內，比較龍坑附近連續出現的標記。自動擷取時，輕點浮窗輪流切換上坑、下坑、未指定，未指定會並列兩側。首龍依 6:00 估算，後續請開記分板同步。未露面、血量、重擊冷卻與眼位都需自行確認。",15); Button pitDemo=new Button(this);pitDemo.setText("試聽龍團風險");pitDemo.setOnClickListener(v->preview.play(this,19));p.addView(pitDemo); 
         CheckBox marks=new CheckBox(this);marks.setText("上中下路紅點、站位與集結提醒（自動擷取時）");
         marks.setChecked(getSharedPreferences("scan",0).getBoolean("mapAlerts",true));p.addView(marks);
         marks.setOnCheckedChangeListener((v,on)->getSharedPreferences("scan",0).edit().putBoolean("mapAlerts",on).apply());

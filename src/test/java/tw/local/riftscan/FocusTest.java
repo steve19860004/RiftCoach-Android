@@ -225,4 +225,14 @@ public class FocusTest {
         assertFalse(forTank.contains("劫"));
         assertTrue(Focus.rank("mage",new String[]{"待確認","",null},new String[]{"","",""}).isEmpty());
     }
+
+    /** 2026-12-08 實機截圖：自己在泉水，綠框一半在小地圖左緣外。 */
+    @Test public void selfRingAtMapEdge()throws Exception{
+        byte[] b=java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/test/resources/map_base.rgb"));
+        int[] p=new int[MapAlerts.W*MapAlerts.H];
+        for(int i=0;i<p.length;i++)p[i]=0xff000000|(b[i*3]&255)<<16|(b[i*3+1]&255)<<8|(b[i*3+2]&255);
+        MapAlerts.Mark me=Focus.selfRing(p);
+        assertNotNull(me);
+        assertEquals(10,me.x,4);assertEquals(246,me.y,4);
+    }
 }
