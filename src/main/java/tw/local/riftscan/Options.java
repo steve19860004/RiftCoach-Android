@@ -43,7 +43,7 @@ final class Options {
   Button health=new Button(h);health.setText("檢查服務與辨識速度");p.addView(health);
   health.setOnClickListener(v->{SharedPreferences s=h.getSharedPreferences("scan",0);
    long age=(System.currentTimeMillis()-s.getLong("pulse",0))/1000;
-   new android.app.AlertDialog.Builder(h).setTitle("裝置狀態").setMessage((age>=0&&age<12?"服務有回應":"尚未收到近期服務訊號")+"\n"+s.getString("status","等待遊戲畫面")+"\n"+s.getString("lastAlert","暫無突襲快報")+"\n最近一次地圖處理 "+s.getLong("lag",0)+" 毫秒（含擷取）\n擷取失敗累計 "+s.getInt("errors",0)+" 次"+(s.getInt("crashes",0)>0?"\n分析錯誤累計 "+s.getInt("crashes",0)+" 次\n最近錯誤："+s.getString("lastError",""):"")).setPositiveButton("關閉",null).show();});
+   new android.app.AlertDialog.Builder(h).setTitle("裝置狀態").setMessage((age>=0&&age<12?"服務有回應":"尚未收到近期服務訊號")+"\n"+s.getString("status","等待遊戲畫面")+"\n"+s.getString("lastAlert","暫無突襲快報")+"\n最近一次地圖處理 "+s.getLong("lag",0)+" 毫秒（含擷取）\n擷取失敗累計 "+s.getInt("errors",0)+" 次"+"\n"+s.getString("captureHealth","等待截圖診斷")+"\n畫面階段 "+s.getString("frameState","OUTSIDE")+"｜成功 "+s.getInt("captureSuccess",0)+" 次｜過期 "+s.getInt("staleFrames",0)+" 張"+"\n服務狀態 "+(s.getBoolean("serviceReady",false)?"已啟動":"未啟動")+(s.getInt("crashes",0)>0?"\n分析錯誤累計 "+s.getInt("crashes",0)+" 次\n最近錯誤："+s.getString("lastError",""):"")).setPositiveButton("關閉",null).show();});
   choice(h,p,"speed","效能",new String[]{"省電","平衡","高效能"},1);
   toggle(h,p,"urgent","突襲快報｜新紅點優先播報，可能誤報",true); Button alarm=new Button(h);alarm.setText("試聽附近警報");alarm.setOnClickListener(v->h.preview.play(h,26));p.addView(alarm); toggle(h,p,"locked","鎖定浮窗並讓觸控穿透",false);
   toggle(h,p,"fade","平時淡出，風險升高時恢復顯示",true);
