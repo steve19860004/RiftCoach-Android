@@ -24,7 +24,7 @@
 
 [下載電腦版（RiftCoachPC.zip）](https://github.com/steve19860004/RiftCoach-Android/releases/latest/download/RiftCoachPC.zip)：Windows 用 USB（ADB）讀手機畫面，即時突襲提醒（同一套「只看我的英雄」規則、Windows 中文語音）與對戰復盤。原始碼在 `pc/`，安裝步驟見 `pc/使用說明.txt`。需要 Python 3、Android Platform Tools，手機開 USB 偵錯。與手機 App 分開執行。
 
-## 3.6 浮窗看得更清楚、自己位置更好抓
+## 3.5.1 浮窗看得更清楚、自己位置更好抓
 
 - 文字加黑色陰影、淡化程度降低（0.48 → 0.68），預設最大寬度 310 → 380 dp（設定可調到 520），長提示不容易斷行。
 - 開記分板時浮窗收起，關掉後加快取樣，浮窗很快回來。
