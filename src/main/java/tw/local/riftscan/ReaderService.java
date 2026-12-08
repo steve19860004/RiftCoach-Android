@@ -105,9 +105,11 @@ public class ReaderService extends AccessibilityService {
     String compact=""; Coach coach=new Coach(); Review review; long cleared; int[] hudPixels=new int[900*409];
     void detachBubble(){if(bubble!=null){getSystemService(WindowManager.class).removeViewImmediate(bubble);bubble=null;}}
     void style(TextView v,SharedPreferences s){
-        Opacity.apply(v,s);v.setTextSize(s.getInt("font",13));v.setMaxWidth((int)(s.getInt("width",310)*getResources().getDisplayMetrics().density));
+        Opacity.apply(v,s);v.setTextSize(s.getInt("font",13));v.setMaxWidth((int)(s.getInt("width",380)*getResources().getDisplayMetrics().density));
         boolean danger=SystemClock.elapsedRealtime()<dangerUntil;
-        v.setAlpha(!noCapture&&s.getBoolean("fade",true)&&!danger?.48f:1f);
+        // 2026-12-08 實機截圖：疊在遊戲畫面上太淡看不清楚，淡化改 0.68 並加黑色描邊陰影
+        v.setShadowLayer(4f,0f,1f,0xff000000);
+        v.setAlpha(!noCapture&&s.getBoolean("fade",true)&&!danger?.68f:1f);
         if(danger&&s.getBoolean("fade",true))v.setTextColor(0xffffffff);
     }
     void display(String message){
@@ -117,7 +119,7 @@ public class ReaderService extends AccessibilityService {
         if(mode==1)message=compact.isEmpty()?message.split("\n")[0]:compact;
         if(bubble!=null){if(!message.contentEquals(bubble.getText()))bubble.setText(message);style(bubble,cfg);applyRadar(cfg,mode);return;}
         bubble=new TextView(this);bubble.setText(message);bubble.setTextColor(-1);
-        bubble.setMaxWidth((int)(310*getResources().getDisplayMetrics().density));bubble.setTextSize(13);style(bubble,cfg);bubble.setPadding(14,8,14,8);
+        bubble.setMaxWidth((int)(380*getResources().getDisplayMetrics().density));bubble.setTextSize(13);style(bubble,cfg);bubble.setPadding(14,8,14,8);
         WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
@@ -404,7 +406,7 @@ public class ReaderService extends AccessibilityService {
                         if(plan.text.isEmpty()&&hint.isEmpty()&&fresh&&!review.tip.isEmpty())hint=review.tip;if(warning){compact=(alarm.close?"注意附近｜":"新紅點｜")+MapAlerts.ZONES[alarm.zone];hint=compact;display(compact);im.recycle();busy=false;return;}
                         }
                     }else{mapAlerts.reset();focus.reset();if(!hud)hideFlash();}
-                    if(board){detachBubble();}else if(focusOn&&mapOn&&hud){display(hint);}else if(hud&&!board&&!mapAlerts.plan.text.isEmpty()){display(hint);}else if(hud||board){display((jungle.label.isEmpty()?"":jungle.label+"\n")+match.message(now)+(hint.isEmpty()?"":"\n"+hint));}else{hide();}
+                    if(board){detachBubble();activeUntil=now+7500;}else if(focusOn&&mapOn&&hud){display(hint);}else if(hud&&!board&&!mapAlerts.plan.text.isEmpty()){display(hint);}else if(hud||board){display((jungle.label.isEmpty()?"":jungle.label+"\n")+match.message(now)+(hint.isEmpty()?"":"\n"+hint));}else{hide();}
                     if(board&&(!seen||now-lastBoard>8000)&&now-lastBoard>3000){detachBubble();
                         seen=true;lastBoard=now;
                         int boardTime=match.boardTime(clock,frameAt);

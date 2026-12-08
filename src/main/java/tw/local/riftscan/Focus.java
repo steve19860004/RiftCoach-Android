@@ -77,13 +77,15 @@ final class Focus {
     /** 自己的頭像外圈是綠色框；找最完整的綠圈中心。 */
     static MapAlerts.Mark selfRing(int[] p){
         int W=MapAlerts.W,H=MapAlerts.H,best=0,bx=-1,by=-1;
-        for(int y=16;y<H-16;y+=2)for(int x=16;x<W-16;x+=2){
+        // 2026-12-08 實機：泉水、上路沿地圖左緣時綠框中心離邊只有 7～12 px，所以邊緣也要找（框外的點跳過）
+        for(int y=4;y<H-4;y+=2)for(int x=4;x<W-4;x+=2){
             int hits=0;
             for(int k=0;k<16;k++){
                 if(hits+16-k<10)break;
                 for(int r=10;r<=15;r++){
                     int[] o=RING[k][r-10];
-                    int c=p[(y+o[1])*W+x+o[0]],g=(c>>8)&255;
+                    int px=x+o[0],py=y+o[1];if(px<0||py<0||px>=W||py>=H)continue;
+                    int c=p[py*W+px],g=(c>>8)&255;
                     if(g>100&&g>(c&255)*1.5&&g>((c>>16)&255)*1.22){hits++;break;}
                 }
             }

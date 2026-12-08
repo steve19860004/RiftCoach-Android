@@ -85,6 +85,8 @@ final class SpellTimer {
             if(slot<0)continue;
             double f=sweep(p,w,X,y+slot*SLOT,R);
             if(f<0)continue;
+            // 陣亡時兩個召喚師技能會一起整個反灰（2026-12-08 實機截圖）：不是交閃現，維持原本的計時
+            if(f>=.97&&sweep(p,w,X,y+(1-slot)*SLOT,R)>=.97)continue;
             seen++;
             if(f<.03){readyAt[i]=0;said[i]=true;lastF[i]=-1;}
             else{

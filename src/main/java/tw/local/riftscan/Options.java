@@ -48,7 +48,7 @@ final class Options {
   toggle(h,p,"urgent","突襲快報｜新紅點優先播報，可能誤報",true); Button alarm=new Button(h);alarm.setText("試聽附近警報");alarm.setOnClickListener(v->h.preview.play(h,26));p.addView(alarm); toggle(h,p,"locked","鎖定浮窗並讓觸控穿透",false);
   toggle(h,p,"fade","平時淡出，風險升高時恢復顯示",true);
   toggle(h,p,"record","本機紀錄：最近 10 局摘要與戰例",true);
-  toggle(h,p,"maps30","戰例保留小地圖縮圖（最多回看 30 秒）",true); slider(h,p,"font","字體大小",10,22,13);slider(h,p,"width","浮窗最大寬度",140,400,310);
+  toggle(h,p,"maps30","戰例保留小地圖縮圖（最多回看 30 秒）",true); slider(h,p,"font","字體大小",10,22,13);slider(h,p,"width","浮窗最大寬度",140,520,380);
   h.label(p,"純語音需開啟語音與自動擷取。鎖定或純語音時，請在助手指定龍坑方向。未開擷取時保留手動計時操作。",14);
  }
  static int delay(SharedPreferences s,PowerManager pm,boolean active){
