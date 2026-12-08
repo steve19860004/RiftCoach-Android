@@ -303,7 +303,13 @@ public class ReaderService extends AccessibilityService {
         review.frame(game,field,mapAlerts.pitLeft,mapAlerts.pitSide,atPit?plan.cue:-1,now);
         coach.me=focus.me;coach.observe(getApplicationContext(),config,mapAlerts,mapPixels,game,now,review);
         String hero=myHero(),head;
-        if(t!=null)head=t.text;
+        if(t!=null){
+            head=t.text;
+            if(t.kind!=Focus.FIGHT){
+                ThreatConfidence.Evidence evidence=ThreatConfidence.assess(t.level,focus.me,red,mapAlerts.localFoes);
+                head+="\n"+evidence.label();
+            }
+        }
         else if(focus.me==null)head="我："+hero+"｜小地圖位置待確認";
         else head="我："+hero+"｜"+MapAlerts.ZONES[MapAlerts.zone(focus.me)]+" 附近敵 "+focus.enemiesNear+"、友 "+focus.alliesNear;
         StringBuilder out=new StringBuilder(head);
