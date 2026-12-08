@@ -3,6 +3,19 @@
 [下載最新版 APK（RiftCoach.apk）](https://github.com/steve19860004/RiftCoach-Android/releases/latest/download/RiftCoach.apk) · [更新內容與 SHA-256](https://github.com/steve19860004/RiftCoach-Android/releases/latest) · [教學頁](https://steve19860004.github.io/timeline-macrodroid-guide/riftcoach.html)
 
 適用台服《激鬥峽谷》，支援 Android 11 以上。上面的下載連結固定不變，永遠指向最新版。v3.1、v3.2 是測試簽章；之後改用正式簽章的第一版需要先移除舊版再安裝一次，之後的版本都能直接覆蓋安裝。
+## v3.6 開發中（尚未正式發版）
+
+此分支是診斷與辨識基礎改版，不是完整的選角辨識器。正式使用請維持 v3.5。
+
+- 在「檢查服務與辨識速度」檢視：服務心跳、最近截圖狀態、連續失敗、過期畫面、畫面階段及浮窗狀態。
+- 畫面階段目前只以既有 HUD／記分板錨點辨識；其餘連續畫面暫標為 **DRAFT_CANDIDATE（疑似選角）**，不表示已驗證為選角，更不表示已辨識雙方英雄。
+- 閃現讀值增加兩次確認機制：單張比例異常上升不會直接覆寫原冷卻；此機制尚待真實冷卻錄影驗證。
+- `ThreatConfidence` 是獨立算法測試基礎，**目前未修改既有即時警報決策**。
+
+測試方式：GitHub Actions → Android 執行 `testDebugUnitTest assembleDebug`；Debug APK 的臨時簽章不可覆蓋正式安裝版本。請用其他測試裝置或測試使用者資料安裝，避免清除原 App 資料。
+
+剩餘必須完成的工作：真實選角圖庫校準、英雄 ID 辨識、地圖可信度介入和實機 FPS／耗電基準；這些功能完成之前不可在網頁標成已支援。
+
 ## 使用方式
 
 1. 安裝後在助手試聽附近警報。若要辨識遊戲畫面，需啟用助手無障礙服務，取消「完全不擷取遊戲畫面」，並開啟紅點與語音提醒。

@@ -1,0 +1,21 @@
+package tw.local.riftscan;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class CaptureHealthTest {
+    @Test public void tracksFailureRecoveryAndOverlayStates(){
+        CaptureHealth c=new CaptureHealth();
+        assertTrue(c.status(0,false,true,false,false).contains("不在前景"));
+        assertTrue(c.status(0,true,true,false,true).contains("純語音"));
+        assertTrue(c.status(0,true,true,false,false).contains("尚未成功"));
+        c.failure(100,3);c.failure(200,3);c.failure(300,3);
+        assertEquals(3,c.consecutiveFailures);
+        assertTrue(c.status(400,true,true,false,false).contains("連續失敗"));
+        c.success(500,123);
+        assertEquals(0,c.consecutiveFailures);
+        assertTrue(c.status(600,true,true,true,false).contains("正常"));
+        assertTrue(c.status(11001,true,true,true,false).contains("超過 10 秒"));
+        c.stale();assertEquals(1,c.staleFrames);
+    }
+}

@@ -97,4 +97,22 @@ public class SpellTimerTest {
         assertEquals(90,s.left(1,5000),9);
         assertEquals(0,s.left(0,5000));
     }
+    @Test public void ignoresOneFrameSpikeButAcceptsConfirmedNewCycle(){
+        SpellTimer timer=new SpellTimer();
+        int cy=SpellTimer.Y0+SpellTimer.ROW*1;
+        int[] ready=new int[W*H];icon(ready,SpellTimer.X,cy,0,false);
+        timer.flashRef=Jungle.patch(ready,W,SpellTimer.X,cy,1);
+        assertEquals(1,timer.board(ready,W,1000));
+        int[] first=new int[W*H];icon(first,SpellTimer.X,cy,.5,false);
+        assertEquals(1,timer.board(first,W,10000));
+        int before=timer.left(1,10000);
+        assertTrue(before>=70&&before<=80);
+        int[] suspicious=new int[W*H];icon(suspicious,SpellTimer.X,cy,.84,false);
+        timer.board(suspicious,W,11000);
+        assertEquals(before-1,timer.left(1,11000),2);
+        timer.board(suspicious,W,12000);
+        assertTrue("new cycle accepted",timer.left(1,12000)>before+30);
+        assertEquals(0,timer.pendingCycle[1]);
+    }
+
 }
