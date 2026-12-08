@@ -35,6 +35,9 @@ public class ReaderService extends AccessibilityService {
         return mapAlerts.update(mapPixels,now,match.nearRiver(game,side==1),match.nearRiver(game,side==2));
     }
     boolean busy=false,seen=false,stopped=false;
+    final CaptureHealth captureHealth=new CaptureHealth();
+    final FrameState frameState=new FrameState();
+    long lastHealthWrite;
     long lastBoard=0;
     TextView bubble;
     LinearLayout timerPanel;
@@ -90,7 +93,7 @@ public class ReaderService extends AccessibilityService {
         AccessibilityNodeInfo node=getRootInActiveWindow();if(node==null)return false;
         return "com.riotgames.league.wildrifttw".contentEquals(String.valueOf(node.getPackageName()));
     }
-    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);loadFlash();h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
+    protected void onServiceConnected(){try{getSharedPreferences("scan",0).edit().putBoolean("serviceReady",true).apply();review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);loadFlash();h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
     public void onAccessibilityEvent(AccessibilityEvent event){}
     public void onInterrupt(){hide();}
     /** Records an unexpected failure so 「檢查服務與辨識速度」 can show it instead of failing silently. */
@@ -177,7 +180,7 @@ public class ReaderService extends AccessibilityService {
         view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
             if(r-l!=oright-ol || b-t!=ob-ot)view.post(drag::restore);
         });
-        wm.addView(view,lp);view.post(drag::restore);
+        try{wm.addView(view,lp);view.post(drag::restore);}catch(RuntimeException e){bubble=null;report("建立浮窗",e);}
         applyRadar(cfg,mode);
     }
     /** 浮窗左邊的小雷達（聚焦模式＋戰術顯示時）。 */
@@ -329,7 +332,8 @@ public class ReaderService extends AccessibilityService {
         if(fast&&heat<PowerManager.THERMAL_STATUS_MODERATE&&!getSystemService(PowerManager.class).isPowerSaveMode()&&config.getInt("speed",1)!=0)wait=config.getInt("speed",1)==2?450:600;
         h.postDelayed(tick,wait);
         if(tickAt-pulse>4000){pulse=tickAt;config.edit().putLong("pulse",System.currentTimeMillis()).putString("status","取樣間隔 "+wait+" 毫秒｜"+(busy?"處理中":noCapture?"不擷取":"自動辨識")+"｜熱狀態 "+getSystemService(PowerManager.class).getCurrentThermalStatus()).apply();}
-        if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){coach.clear();if(seen||bubble!=null){review.save();endSummary(config);}mapAlerts.reset();focus.reset();hide();seen=false;return;}
+        if(tickAt-lastHealthWrite>4000){lastHealthWrite=tickAt;config.edit().putString("captureHealth",captureHealth.status(tickAt,inGame(),true,bubble!=null,config.getInt("style",0)==2)).putString("frameState",frameState.current().name()).putInt("captureSuccess",captureHealth.successes).putInt("captureFailures",captureHealth.failures).putInt("staleFrames",captureHealth.staleFrames).apply();}
+        if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){frameState.reset();coach.clear();if(seen||bubble!=null){review.save();endSummary(config);}mapAlerts.reset();focus.reset();hide();seen=false;return;}
         boolean chosen=false;
         if(chosen!=noCapture){hide();noCapture=chosen;manual=-1;match.confirmed=-1;match.previous=-1;java.util.Arrays.fill(match.pitDue,-1);match.roleTip="";}
         if(noCapture){
@@ -345,13 +349,13 @@ public class ReaderService extends AccessibilityService {
         busy=true;
         final long requested=SystemClock.elapsedRealtime();
         takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
-            public void onFailure(int code){config.edit().putInt("errors",config.getInt("errors",0)+1).apply();busy=false;if(match.current(SystemClock.elapsedRealtime())<0)hide();}
+            public void onFailure(int code){captureHealth.failure(SystemClock.elapsedRealtime(),code);config.edit().putInt("errors",config.getInt("errors",0)+1).apply();busy=false;if(match.current(SystemClock.elapsedRealtime())<0)hide();}
             public void onSuccess(ScreenshotResult result){
                 Bitmap[] owned={null};
                 try(HardwareBuffer buffer=result.getHardwareBuffer()){
                     if(stopped||!inGame()||false){busy=false;return;}
                     long received=SystemClock.elapsedRealtime();
-                    if(received-requested>2000){busy=false;return;}
+                    if(received-requested>2000){captureHealth.stale();busy=false;return;}
                     long frameAt=requested+(received-requested)/2;
                     Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
                     if(hardware==null){busy=false;return;}
@@ -361,6 +365,8 @@ public class ReaderService extends AccessibilityService {
                     if(!Names.aspect(im)){hide();im.recycle();busy=false;return;}
                     Bitmap small=Bitmap.createScaledBitmap(im,900,409,true);
                     boolean board=names.board(small),hud=names.hud(small);
+                    frameState.observe(true,board,hud,true);
+                    captureHealth.success(received,received-requested);
                     if(!board&&config.getBoolean("mapAlerts",true)){small.getPixels(hudPixels,19*900+192,900,192,19,100,14);small.getPixels(hudPixels,148*900+425,900,425,148,73,25);jungle.field.hud(hudPixels);} if(small!=im)small.recycle();
                     long now=SystemClock.elapsedRealtime();
                     int clock=match.readClock(im);
@@ -435,7 +441,7 @@ public class ReaderService extends AccessibilityService {
                 }
             }});
     }
-    public void onDestroy(){speaker.shutdown();if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
+    public void onDestroy(){getSharedPreferences("scan",0).edit().putBoolean("serviceReady",false).apply();speaker.shutdown();if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
 }
 
 
