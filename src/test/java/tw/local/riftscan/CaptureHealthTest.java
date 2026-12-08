@@ -18,4 +18,16 @@ public class CaptureHealthTest {
         assertTrue(c.status(11001,true,true,true,false).contains("超過 10 秒"));
         c.stale();assertEquals(1,c.staleFrames);
     }
+    @Test public void repeatedStaleFramesAreReportedAndSuccessClearsWarning(){
+        CaptureHealth c=new CaptureHealth();
+        c.success(100,20);
+        c.stale();c.stale();
+        assertTrue(c.status(500,true,true,true,false).contains("正常"));
+        c.stale();
+        assertTrue(c.status(600,true,true,true,false).contains("連續逾時 3"));
+        c.success(700,30);
+        assertEquals(0,c.consecutiveStaleFrames);
+        assertEquals(3,c.staleFrames);
+        assertTrue(c.status(800,true,true,true,false).contains("正常"));
+    }
 }
