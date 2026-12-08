@@ -21,6 +21,7 @@ public class ReaderService extends AccessibilityService {
     final Focus focus=new Focus(); final Speaker speaker=new Speaker(); final Timing timing=new Timing(); final SpellTimer spells=new SpellTimer();
     Radar radar; TextView flashButton; int radarLevel; boolean radarWanted;
     String threatTip=""; long threatTipAt=-100000;
+    String compositionTip="";
     final int[] mapPixels=new int[MapAlerts.W*MapAlerts.H];
     // Reuse a single 278x282 map tile instead of allocating and recycling two bitmaps per frame.
     final Bitmap mapTile=Bitmap.createBitmap(MapAlerts.W,MapAlerts.H,Bitmap.Config.ARGB_8888);
@@ -323,7 +324,9 @@ public class ReaderService extends AccessibilityService {
         if(atPit)out.append("\n").append(plan.text);
         if(!field.lane.isEmpty()&&focus.me!=null&&field.lane.startsWith(MapAlerts.ZONES[MapAlerts.zone(focus.me)]))out.append("\n").append(field.lane).append("｜你這路，留意回防");
         String brief=match.brief(game);if(!brief.isEmpty())out.append("\n").append(brief);
-        if(t==null){String tip=!threatTip.isEmpty()&&now-threatTipAt<25000?threatTip:match.roleTip;if(!tip.isEmpty())out.append("\n").append(tip);}
+        if(t==null){String tip=!threatTip.isEmpty()&&now-threatTipAt<25000?threatTip:match.roleTip;if(!tip.isEmpty())out.append("\n").append(tip);
+            if(!compositionTip.isEmpty()&&game>=0&&game<=420)out.append("\n").append(compositionTip);
+        }
         compact=head+(brief.isEmpty()?"":"｜"+brief);
         if(config.getBoolean("voice",true)&&atPit&&(t==null||!t.speak)){
             int cue=plan.pending(now);
@@ -380,7 +383,7 @@ public class ReaderService extends AccessibilityService {
                     if(!board&&config.getBoolean("mapAlerts",true)){small.getPixels(hudPixels,19*900+192,900,192,19,100,14);small.getPixels(hudPixels,148*900+425,900,425,148,73,25);jungle.field.hud(hudPixels);} if(small!=im)small.recycle();
                     long now=SystemClock.elapsedRealtime();
                     int clock=match.readClock(im);
-                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();spells.newMatch();threatTip="";seen=false;lastBoard=0;}
+                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();spells.newMatch();threatTip="";compositionTip="";seen=false;lastBoard=0;}
                     hud=hud||match.current(now)>=0;
                     if(hud||board)hudAt=now;else if(now-hudAt>15000)endSummary(config);
                     String hint="";compact="";
@@ -433,7 +436,7 @@ public class ReaderService extends AccessibilityService {
                                 getSharedPreferences("scan",0).edit().putString("last",report).apply();
                                 match.sync(boardTime,timers); if(stats[0]!=null)review.board(boardTime,stats[0]);
                                 String[] lines=report.split("\\n");
-                                if(lines.length>3){getSharedPreferences("scan",0).edit().putString("boardReport",report).apply();applyOpponent();}
+                                if(lines.length>3){getSharedPreferences("scan",0).edit().putString("boardReport",report).apply();applyOpponent();compositionTip=names.composition(report);}
                                 for(String line:lines)if(line.startsWith("敵方　")){
                                     String[] foes=line.substring(3).split("、");
                                     for(int i=0;i<5&&i<foes.length;i++){focus.enemyNames[i]=foes[i];spells.names[i]=foes[i];}
