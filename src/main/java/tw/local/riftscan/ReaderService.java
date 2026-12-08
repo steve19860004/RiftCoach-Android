@@ -22,13 +22,17 @@ public class ReaderService extends AccessibilityService {
     Radar radar; TextView flashButton; int radarLevel; boolean radarWanted;
     String threatTip=""; long threatTipAt=-100000;
     final int[] mapPixels=new int[MapAlerts.W*MapAlerts.H];
+    // Reuse a single 278x282 map tile instead of allocating and recycling two bitmaps per frame.
+    final Bitmap mapTile=Bitmap.createBitmap(MapAlerts.W,MapAlerts.H,Bitmap.Config.ARGB_8888);
+    final Canvas mapCanvas=new Canvas(mapTile);
+    final Paint mapPaint=new Paint(Paint.FILTER_BITMAP_FLAG);
+    final Rect mapDst=new Rect(0,0,MapAlerts.W,MapAlerts.H);
     String mapHint(Bitmap im,long now){
         int w=im.getWidth(),h=im.getHeight();
-        int x=Math.round(w*44f/900),y=Math.round(h*3f/409);
-        Bitmap map=Bitmap.createBitmap(im,x,y,Math.round(w*183f/900)-x,Math.round(h*144f/409)-y);
-        Bitmap tile=Bitmap.createScaledBitmap(map,MapAlerts.W,MapAlerts.H,true);
-        tile.getPixels(mapPixels,0,MapAlerts.W,0,0,MapAlerts.W,MapAlerts.H);
-        if(tile!=map)tile.recycle();map.recycle();
+        int left=Math.round(w*44f/900),top=Math.round(h*3f/409);
+        Rect src=new Rect(left,top,Math.round(w*183f/900),Math.round(h*144f/409));
+        mapCanvas.drawBitmap(im,src,mapDst,mapPaint);
+        mapTile.getPixels(mapPixels,0,MapAlerts.W,0,0,MapAlerts.W,MapAlerts.H);
         int game=match.current(now);
         int side=getSharedPreferences("scan",0).getInt("dragonSide",0);
         mapAlerts.pitSide=jungle.side=side; mapAlerts.pitLeft=match.until(0,game); mapAlerts.estimated=match.pitDue[0]<=game; if(side==0)return mapAlerts.update(mapPixels,now,match.imminent(game));
@@ -447,7 +451,7 @@ public class ReaderService extends AccessibilityService {
                 }
             }});
     }
-    public void onDestroy(){getSharedPreferences("scan",0).edit().putBoolean("serviceReady",false).apply();speaker.shutdown();if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
+    public void onDestroy(){getSharedPreferences("scan",0).edit().putBoolean("serviceReady",false).apply();mapTile.recycle();speaker.shutdown();if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
 }
 
 
