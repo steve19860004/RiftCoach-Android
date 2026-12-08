@@ -319,7 +319,8 @@ final class Focus {
 
         // 語音：等級 3 每類 6 秒一次；等級 2 每類 10 秒一次；任兩句至少隔 2.5 秒
         if(best!=null&&now-lastSpoke>=2500){
-            boolean say=best.kind==FIGHT?best.level>=2:best.level>=3||best.level==2&&best.kind!=COUNT;
+            // 2026-12-08 steve：緊急狀況都要語音，等級 2 以上（含敵多我少）一律播
+            boolean say=best.level>=2;
             if(say&&now>=quiet[best.kind]){best.speak=true;quiet[best.kind]=now+(best.level>=3?6000:10000);lastSpoke=now;}
         }
 

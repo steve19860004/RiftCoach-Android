@@ -38,7 +38,7 @@ public class ReaderService extends AccessibilityService {
     long lastBoard=0;
     TextView bubble;
     LinearLayout timerPanel;
-    boolean noCapture=true;
+    boolean noCapture=false;
     int manual=-1;
     long manualAt;
     static int textTime(CharSequence text){
@@ -289,11 +289,12 @@ public class ReaderService extends AccessibilityService {
         boolean busyVoice=t!=null&&t.speak;
         if(obj!=null&&obj.speak&&!busyVoice&&config.getBoolean("voice",true)){busyVoice=speaker.say(this,voice,obj.voice);if(busyVoice)voice.last=now;}
         timing.flashCd=config.getInt("flashCd",150);
-        if(timing.flashReady(now)&&!busyVoice&&config.getBoolean("voice",true)&&speaker.say(this,voice,"閃現好了"))voice.last=now;
+        // 閃現好了：這一幀語音被別的提醒佔用時先不消耗，下一幀再播，不會漏報
+        if(!busyVoice&&config.getBoolean("voice",true)&&timing.flashReady(now)&&speaker.say(this,voice,"閃現好了")){voice.last=now;busyVoice=true;}
         updateFlash(config,now);
         spells.haste=config.getInt("summonerHaste",0);
-        int ready=spells.justReady(now);
-        if(ready>=0&&!busyVoice&&config.getBoolean("voice",true)&&speaker.say(this,voice,"對面"+spells.name(ready).replace(" ","")+"閃現好了")){voice.last=now;busyVoice=true;}
+        int ready=busyVoice||!config.getBoolean("voice",true)?-1:spells.justReady(now);
+        if(ready>=0&&speaker.say(this,voice,"對面"+spells.name(ready).replace(" ","")+"閃現好了")){voice.last=now;busyVoice=true;}
         DragonPlan plan=mapAlerts.plan;
         boolean atPit=focus.me!=null&&mapAlerts.pitSide!=0&&!plan.text.isEmpty()&&DragonPlan.near(focus.me,mapAlerts.pitSide);
         review.frame(game,field,mapAlerts.pitLeft,mapAlerts.pitSide,atPit?plan.cue:-1,now);
@@ -323,13 +324,13 @@ public class ReaderService extends AccessibilityService {
                 long tickAt=SystemClock.elapsedRealtime();
         SharedPreferences config=getSharedPreferences("scan",0);
         int wait=Options.delay(config,getSystemService(PowerManager.class),tickAt<activeUntil);
-                boolean fast=config.getBoolean("urgent",true)&&config.getBoolean("mapAlerts",true)&&!config.getBoolean("noCapture",true);
+                boolean fast=config.getBoolean("urgent",true)&&config.getBoolean("mapAlerts",true)&&!false;
         int heat=getSystemService(PowerManager.class).getCurrentThermalStatus();
         if(fast&&heat<PowerManager.THERMAL_STATUS_MODERATE&&!getSystemService(PowerManager.class).isPowerSaveMode()&&config.getInt("speed",1)!=0)wait=config.getInt("speed",1)==2?450:600;
         h.postDelayed(tick,wait);
         if(tickAt-pulse>4000){pulse=tickAt;config.edit().putLong("pulse",System.currentTimeMillis()).putString("status","取樣間隔 "+wait+" 毫秒｜"+(busy?"處理中":noCapture?"不擷取":"自動辨識")+"｜熱狀態 "+getSystemService(PowerManager.class).getCurrentThermalStatus()).apply();}
         if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){coach.clear();if(seen||bubble!=null){review.save();endSummary(config);}mapAlerts.reset();focus.reset();hide();seen=false;return;}
-        boolean chosen=getSharedPreferences("scan",0).getBoolean("noCapture",true);
+        boolean chosen=false;
         if(chosen!=noCapture){hide();noCapture=chosen;manual=-1;match.confirmed=-1;match.previous=-1;java.util.Arrays.fill(match.pitDue,-1);match.roleTip="";}
         if(noCapture){
             long now=SystemClock.elapsedRealtime();int value=accessibleClock();
@@ -348,7 +349,7 @@ public class ReaderService extends AccessibilityService {
             public void onSuccess(ScreenshotResult result){
                 Bitmap[] owned={null};
                 try(HardwareBuffer buffer=result.getHardwareBuffer()){
-                    if(stopped||!inGame()||getSharedPreferences("scan",0).getBoolean("noCapture",true)){busy=false;return;}
+                    if(stopped||!inGame()||false){busy=false;return;}
                     long received=SystemClock.elapsedRealtime();
                     if(received-requested>2000){busy=false;return;}
                     long frameAt=requested+(received-requested)/2;
