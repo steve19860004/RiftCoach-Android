@@ -175,7 +175,9 @@ final class MapAlerts {
     private long eventUntil;
     final Surprise surprise=new Surprise(); boolean urgent; void reset(){surprise.clear();urgent=false;plan.reset();
         java.util.Arrays.fill(laneTracked,false);java.util.Arrays.fill(laneGone,false);java.util.Arrays.fill(entryMark,null);eventUntil=0;
-        older=new ArrayList<>();olderAt=0;previousAllies.clear();previous.clear();previousAt=-10000;expires=0;alert="";
+        cache=null;cacheRed=null;cacheBlue=null;
+        localFriends=List.of();localFoes=List.of();voiceZone=-1;
+        older=List.of();olderAt=0;previousAllies=List.of();previous=List.of();previousAt=-10000;expires=0;alert="";
         java.util.Arrays.fill(active,false);java.util.Arrays.fill(lastSeen,0);
     }
     String update(int[] pixels,long now){return update(pixels,now,"");}
