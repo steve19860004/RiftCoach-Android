@@ -377,7 +377,16 @@ public class ReaderService extends AccessibilityService {
                     Bitmap source=hardware.copy(Bitmap.Config.ARGB_8888,false);hardware.recycle();
                     owned[0]=source;
                     Bitmap im=GameFrame.normalize(source,names);owned[0]=im;
-                    if(!Names.aspect(im)){hide();im.recycle();busy=false;return;}
+                    if(!Names.aspect(im)){
+                        frameState.reset();
+                        mapAlerts.reset();
+                        focus.reset();
+                        hideFlash();
+                        hide();
+                        im.recycle();
+                        busy=false;
+                        return;
+                    }
                     Bitmap small=Bitmap.createScaledBitmap(im,900,409,true);
                     boolean board=names.board(small),hud=names.hud(small);
                     frameState.observe(true,board,hud,true);
