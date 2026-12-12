@@ -105,6 +105,16 @@ public class FocusTest {
         assertTrue(approach.approachMotionConfirmed);
     }
 
+    @Test public void skippedThreatAnalysisStillKeepsPixelsAlignedWithMarkers(){
+        Focus f=new Focus();
+        f.update(List.of(),List.of(),withRing(120,150),1000,null,false,null,-1);
+        int[] base=withRing(25,258);
+        MapAlerts.Mark foe=m(40,230);
+        assertNull(f.update(List.of(foe),List.of(),base,1700,null,false,null,-1));
+        assertArrayEquals(base,f.prevPixels);
+        assertNotSame(base,f.prevPixels);
+    }
+
     @Test public void standingEnemyIsNotApproach(){
         Focus f=new Focus();int[] p=withRing(120,150);
         for(long t=1000;t<=4000;t+=700){

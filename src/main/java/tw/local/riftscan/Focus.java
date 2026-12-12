@@ -208,7 +208,7 @@ final class Focus {
         if(now-prevAt>3500){prev=new ArrayList<>();older=new ArrayList<>();prevSince=new ArrayList<>();prevBlue=new ArrayList<>();olderBlue=new ArrayList<>();gone.clear();}
         locate(p,now);
         threat=null;enemiesNear=alliesNear=0;
-        if(me==null||MapAlerts.zone(me)>=BASE_SKIP){gone.clear();shift(red,blue,now);return null;}
+        if(me==null||MapAlerts.zone(me)>=BASE_SKIP){gone.clear();shift(red,blue,p,now);return null;}
         for(MapAlerts.Mark m:red)if(dist(me,m)<=NEAR)enemiesNear++;
         since=new ArrayList<>();
         for(MapAlerts.Mark m:red){
@@ -348,9 +348,7 @@ final class Focus {
             int myZone=MapAlerts.zone(me);
             if(myZone<=2)for(MapAlerts.Mark m:red)if(MapAlerts.zone(m)==myZone){int row=namer.row(p,m);if(row>=0&&row<5)laneHits[row]++;}
         }
-        threat=best;shift(red,blue,now);
-        if(prevPixels==null||prevPixels.length!=p.length)prevPixels=new int[p.length];
-        System.arraycopy(p,0,prevPixels,0,p.length);
+        threat=best;shift(red,blue,p,now);
         return best;
     }
     int[] prevPixels;
@@ -397,7 +395,9 @@ final class Focus {
     private boolean lingering(List<MapAlerts.Mark> red,MapAlerts.Mark m,long now){
         int i=red.indexOf(m);return i>=0&&i<since.size()&&now-since.get(i)>=LANE_MS;
     }
-    private void shift(List<MapAlerts.Mark> red,List<MapAlerts.Mark> blue,long now){
+    private void shift(List<MapAlerts.Mark> red,List<MapAlerts.Mark> blue,int[] p,long now){
+        if(prevPixels==null||prevPixels.length!=p.length)prevPixels=new int[p.length];
+        System.arraycopy(p,0,prevPixels,0,p.length);
         older=prev;prev=new ArrayList<>(red);olderAt=prevAt;prevAt=now;olderBlue=prevBlue;prevBlue=new ArrayList<>(blue);
         if(since.size()!=red.size()){since=new ArrayList<>();for(int i=0;i<red.size();i++)since.add(now);}
         prevSince=since;
