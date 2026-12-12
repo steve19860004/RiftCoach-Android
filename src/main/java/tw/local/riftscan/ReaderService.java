@@ -21,20 +21,29 @@ public class ReaderService extends AccessibilityService {
     final Focus focus=new Focus(); final Speaker speaker=new Speaker(); final Timing timing=new Timing(); final SpellTimer spells=new SpellTimer();
     Radar radar; TextView flashButton; int radarLevel; boolean radarWanted;
     String threatTip=""; long threatTipAt=-100000;
+    String compositionTip="";
     final int[] mapPixels=new int[MapAlerts.W*MapAlerts.H];
+    // Reuse a single 278x282 map tile instead of allocating and recycling two bitmaps per frame.
+    final Bitmap mapTile=Bitmap.createBitmap(MapAlerts.W,MapAlerts.H,Bitmap.Config.ARGB_8888);
+    final Canvas mapCanvas=new Canvas(mapTile);
+    final Paint mapPaint=new Paint(Paint.FILTER_BITMAP_FLAG);
+    final Rect mapSrc=new Rect();
+    final Rect mapDst=new Rect(0,0,MapAlerts.W,MapAlerts.H);
     String mapHint(Bitmap im,long now){
         int w=im.getWidth(),h=im.getHeight();
-        int x=Math.round(w*44f/900),y=Math.round(h*3f/409);
-        Bitmap map=Bitmap.createBitmap(im,x,y,Math.round(w*183f/900)-x,Math.round(h*144f/409)-y);
-        Bitmap tile=Bitmap.createScaledBitmap(map,MapAlerts.W,MapAlerts.H,true);
-        tile.getPixels(mapPixels,0,MapAlerts.W,0,0,MapAlerts.W,MapAlerts.H);
-        if(tile!=map)tile.recycle();map.recycle();
+        int left=Math.round(w*44f/900),top=Math.round(h*3f/409);
+        mapSrc.set(left,top,Math.round(w*183f/900),Math.round(h*144f/409));
+        mapCanvas.drawBitmap(im,mapSrc,mapDst,mapPaint);
+        mapTile.getPixels(mapPixels,0,MapAlerts.W,0,0,MapAlerts.W,MapAlerts.H);
         int game=match.current(now);
         int side=getSharedPreferences("scan",0).getInt("dragonSide",0);
         mapAlerts.pitSide=jungle.side=side; mapAlerts.pitLeft=match.until(0,game); mapAlerts.estimated=match.pitDue[0]<=game; if(side==0)return mapAlerts.update(mapPixels,now,match.imminent(game));
         return mapAlerts.update(mapPixels,now,match.nearRiver(game,side==1),match.nearRiver(game,side==2));
     }
     boolean busy=false,seen=false,stopped=false;
+    final CaptureHealth captureHealth=new CaptureHealth();
+    final FrameState frameState=new FrameState();
+    long lastHealthWrite;
     long lastBoard=0;
     TextView bubble;
     LinearLayout timerPanel;
@@ -90,7 +99,7 @@ public class ReaderService extends AccessibilityService {
         AccessibilityNodeInfo node=getRootInActiveWindow();if(node==null)return false;
         return "com.riotgames.league.wildrifttw".contentEquals(String.valueOf(node.getPackageName()));
     }
-    protected void onServiceConnected(){try{review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);loadFlash();h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
+    protected void onServiceConnected(){try{getSharedPreferences("scan",0).edit().putBoolean("serviceReady",true).apply();review=new Review(getSharedPreferences("scan",0));jungle=new Jungle(this);mapAlerts.jungle=jungle;names=new Names(this);match=new MatchHud(this);speaker.start(this);loadFlash();h.post(tick);}catch(Exception e){report("服務啟動失敗",e);Toast.makeText(this,getString(R.string.app_name)+"無法啟動，請到助手「檢查服務與辨識速度」查看原因",Toast.LENGTH_LONG).show();disableSelf();}}
     public void onAccessibilityEvent(AccessibilityEvent event){}
     public void onInterrupt(){hide();}
     /** Records an unexpected failure so 「檢查服務與辨識速度」 can show it instead of failing silently. */
@@ -177,7 +186,7 @@ public class ReaderService extends AccessibilityService {
         view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
             if(r-l!=oright-ol || b-t!=ob-ot)view.post(drag::restore);
         });
-        wm.addView(view,lp);view.post(drag::restore);
+        try{wm.addView(view,lp);view.post(drag::restore);}catch(RuntimeException e){bubble=null;report("建立浮窗",e);}
         applyRadar(cfg,mode);
     }
     /** 浮窗左邊的小雷達（聚焦模式＋戰術顯示時）。 */
@@ -300,7 +309,14 @@ public class ReaderService extends AccessibilityService {
         review.frame(game,field,mapAlerts.pitLeft,mapAlerts.pitSide,atPit?plan.cue:-1,now);
         coach.me=focus.me;coach.observe(getApplicationContext(),config,mapAlerts,mapPixels,game,now,review);
         String hero=myHero(),head;
-        if(t!=null)head=t.text;
+        if(t!=null){
+            head=t.text;
+            if(t.kind==Focus.COUNT){
+                head+="\n"+(t.enemyCountConfirmed?"敵方人數：連續畫面確認":"敵方人數：待確認");
+            }else if(t.kind!=Focus.FIGHT){
+                head+="\n"+ThreatConfidence.labelFor(t,focus.me,red,mapAlerts.localFoes);
+            }
+        }
         else if(focus.me==null)head="我："+hero+"｜小地圖位置待確認";
         else head="我："+hero+"｜"+MapAlerts.ZONES[MapAlerts.zone(focus.me)]+" 附近敵 "+focus.enemiesNear+"、友 "+focus.alliesNear;
         StringBuilder out=new StringBuilder(head);
@@ -310,7 +326,9 @@ public class ReaderService extends AccessibilityService {
         if(atPit)out.append("\n").append(plan.text);
         if(!field.lane.isEmpty()&&focus.me!=null&&field.lane.startsWith(MapAlerts.ZONES[MapAlerts.zone(focus.me)]))out.append("\n").append(field.lane).append("｜你這路，留意回防");
         String brief=match.brief(game);if(!brief.isEmpty())out.append("\n").append(brief);
-        if(t==null){String tip=!threatTip.isEmpty()&&now-threatTipAt<25000?threatTip:match.roleTip;if(!tip.isEmpty())out.append("\n").append(tip);}
+        if(t==null){String tip=!threatTip.isEmpty()&&now-threatTipAt<25000?threatTip:match.roleTip;if(!tip.isEmpty())out.append("\n").append(tip);
+            if(!compositionTip.isEmpty()&&game>=0&&game<=420)out.append("\n").append(compositionTip);
+        }
         compact=head+(brief.isEmpty()?"":"｜"+brief);
         if(config.getBoolean("voice",true)&&atPit&&(t==null||!t.speak)){
             int cue=plan.pending(now);
@@ -329,7 +347,8 @@ public class ReaderService extends AccessibilityService {
         if(fast&&heat<PowerManager.THERMAL_STATUS_MODERATE&&!getSystemService(PowerManager.class).isPowerSaveMode()&&config.getInt("speed",1)!=0)wait=config.getInt("speed",1)==2?450:600;
         h.postDelayed(tick,wait);
         if(tickAt-pulse>4000){pulse=tickAt;config.edit().putLong("pulse",System.currentTimeMillis()).putString("status","取樣間隔 "+wait+" 毫秒｜"+(busy?"處理中":noCapture?"不擷取":"自動辨識")+"｜熱狀態 "+getSystemService(PowerManager.class).getCurrentThermalStatus()).apply();}
-        if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){coach.clear();if(seen||bubble!=null){review.save();endSummary(config);}mapAlerts.reset();focus.reset();hide();seen=false;return;}
+        if(tickAt-lastHealthWrite>4000){lastHealthWrite=tickAt;config.edit().putString("captureHealth",captureHealth.status(tickAt,inGame(),true,bubble!=null,config.getInt("style",0)==2)).putString("minimapTiming",captureHealth.minimapTiming()).putString("frameState",frameState.current().name()).putInt("captureSuccess",captureHealth.successes).putInt("captureFailures",captureHealth.failures).putInt("staleFrames",captureHealth.staleFrames).apply();}
+        if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){frameState.reset();coach.clear();if(seen||bubble!=null){review.save();endSummary(config);}mapAlerts.reset();focus.reset();hide();seen=false;return;}
         boolean chosen=false;
         if(chosen!=noCapture){hide();noCapture=chosen;manual=-1;match.confirmed=-1;match.previous=-1;java.util.Arrays.fill(match.pitDue,-1);match.roleTip="";}
         if(noCapture){
@@ -345,32 +364,45 @@ public class ReaderService extends AccessibilityService {
         busy=true;
         final long requested=SystemClock.elapsedRealtime();
         takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
-            public void onFailure(int code){config.edit().putInt("errors",config.getInt("errors",0)+1).apply();busy=false;if(match.current(SystemClock.elapsedRealtime())<0)hide();}
+            public void onFailure(int code){captureHealth.failure(SystemClock.elapsedRealtime(),code);config.edit().putInt("errors",config.getInt("errors",0)+1).apply();busy=false;if(match.current(SystemClock.elapsedRealtime())<0)hide();}
             public void onSuccess(ScreenshotResult result){
                 Bitmap[] owned={null};
                 try(HardwareBuffer buffer=result.getHardwareBuffer()){
                     if(stopped||!inGame()||false){busy=false;return;}
                     long received=SystemClock.elapsedRealtime();
-                    if(received-requested>2000){busy=false;return;}
+                    if(received-requested>2000){captureHealth.stale();busy=false;return;}
                     long frameAt=requested+(received-requested)/2;
                     Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
                     if(hardware==null){busy=false;return;}
                     Bitmap source=hardware.copy(Bitmap.Config.ARGB_8888,false);hardware.recycle();
                     owned[0]=source;
                     Bitmap im=GameFrame.normalize(source,names);owned[0]=im;
-                    if(!Names.aspect(im)){hide();im.recycle();busy=false;return;}
+                    if(!Names.aspect(im)){
+                        frameState.reset();
+                        mapAlerts.reset();
+                        focus.reset();
+                        hideFlash();
+                        hide();
+                        im.recycle();
+                        busy=false;
+                        return;
+                    }
                     Bitmap small=Bitmap.createScaledBitmap(im,900,409,true);
                     boolean board=names.board(small),hud=names.hud(small);
+                    frameState.observe(true,board,hud,true);
+                    captureHealth.success(received,received-requested);
                     if(!board&&config.getBoolean("mapAlerts",true)){small.getPixels(hudPixels,19*900+192,900,192,19,100,14);small.getPixels(hudPixels,148*900+425,900,425,148,73,25);jungle.field.hud(hudPixels);} if(small!=im)small.recycle();
                     long now=SystemClock.elapsedRealtime();
                     int clock=match.readClock(im);
-                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();spells.newMatch();threatTip="";seen=false;lastBoard=0;}
+                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();spells.newMatch();threatTip="";compositionTip="";seen=false;lastBoard=0;}
                     hud=hud||match.current(now)>=0;
                     if(hud||board)hudAt=now;else if(now-hudAt>15000)endSummary(config);
                     String hint="";compact="";
                     boolean focusOn=config.getBoolean("focus",true),mapOn=config.getBoolean("mapAlerts",true);
                     if(hud&&!board&&getSharedPreferences("scan",0).getBoolean("mapAlerts",true)){
-                                                hint=mapHint(im,now);
+                        long mapStarted=SystemClock.elapsedRealtime();
+                        hint=mapHint(im,now);
+                        captureHealth.minimapProcessed(SystemClock.elapsedRealtime()-mapStarted);
                         if(focusOn){hint=focusFrame(config,now,requested);}else{
                         Surprise alarm=mapAlerts.surprise;
                         boolean warning=fast&&now<alarm.until&&alarm.zone>=0;
@@ -417,7 +449,7 @@ public class ReaderService extends AccessibilityService {
                                 getSharedPreferences("scan",0).edit().putString("last",report).apply();
                                 match.sync(boardTime,timers); if(stats[0]!=null)review.board(boardTime,stats[0]);
                                 String[] lines=report.split("\\n");
-                                if(lines.length>3){getSharedPreferences("scan",0).edit().putString("boardReport",report).apply();applyOpponent();}
+                                if(lines.length>3){getSharedPreferences("scan",0).edit().putString("boardReport",report).apply();applyOpponent();compositionTip=names.composition(report);}
                                 for(String line:lines)if(line.startsWith("敵方　")){
                                     String[] foes=line.substring(3).split("、");
                                     for(int i=0;i<5&&i<foes.length;i++){focus.enemyNames[i]=foes[i];spells.names[i]=foes[i];}
@@ -435,7 +467,7 @@ public class ReaderService extends AccessibilityService {
                 }
             }});
     }
-    public void onDestroy(){speaker.shutdown();if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
+    public void onDestroy(){getSharedPreferences("scan",0).edit().putBoolean("serviceReady",false).apply();mapTile.recycle();speaker.shutdown();if(review!=null)review.save();stopped=true;h.removeCallbacksAndMessages(null);hide();if(names!=null)worker.submit(names::close);worker.shutdown();super.onDestroy();}
 }
 
 

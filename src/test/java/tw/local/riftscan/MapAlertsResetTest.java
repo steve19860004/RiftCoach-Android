@@ -1,0 +1,65 @@
+package tw.local.riftscan;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+public class MapAlertsResetTest {
+    @Test public void identicalFrameRecoversAfterExplicitReset() {
+        assertIdenticalFramesRecover(true);
+    }
+
+    @Test public void identicalFrameRecoversAfterCaptureGap() {
+        assertIdenticalFramesRecover(false);
+    }
+
+    private static void assertIdenticalFramesRecover(boolean explicitReset) {
+        MapAlerts alerts = new MapAlerts();
+        int[] pixels = new int[MapAlerts.W * MapAlerts.H];
+        drawMarker(pixels, 61, 81, 0xffff0000);
+        drawMarker(pixels, 141, 161, 0xff0080ff);
+
+        alerts.update(pixels, 10000);
+        alerts.update(pixels, 11000);
+        assertEquals(1, alerts.localFoes.size());
+        assertEquals(1, alerts.localFriends.size());
+
+        int[] cachedPixels = alerts.cache;
+        Object previousRed = alerts.cacheRed;
+        Object previousBlue = alerts.cacheBlue;
+        long resumedAt = 15000;
+        if (explicitReset) {
+            alerts.reset();
+            assertTrue(alerts.localFoes.isEmpty());
+            assertTrue(alerts.localFriends.isEmpty());
+            resumedAt = 12000;
+        }
+        // The screenshot is unchanged, but confirmation requires two fresh frames.
+        alerts.update(pixels, resumedAt);
+        assertSame(cachedPixels, alerts.cache);
+        assertNotSame(previousRed, alerts.cacheRed);
+        assertNotSame(previousBlue, alerts.cacheBlue);
+        assertEquals(1, alerts.cacheRed.size());
+        assertEquals(1, alerts.cacheBlue.size());
+        assertTrue(alerts.localFoes.isEmpty());
+        assertTrue(alerts.localFriends.isEmpty());
+
+        alerts.update(pixels, resumedAt + 1000);
+        assertSame(alerts.cacheRed, alerts.localFoes);
+        assertSame(alerts.cacheBlue, alerts.localFriends);
+        assertEquals(1, alerts.localFoes.size());
+        assertEquals(1, alerts.localFriends.size());
+    }
+
+    private static void drawMarker(int[] pixels, int centerX, int centerY, int color) {
+        for (int angle = 0; angle < MapAlerts.ANGLES; angle++) {
+            double radians = angle * 2 * Math.PI / MapAlerts.ANGLES;
+            int x = centerX + (int) Math.round(13 * Math.cos(radians));
+            int y = centerY + (int) Math.round(13 * Math.sin(radians));
+            pixels[y * MapAlerts.W + x] = color;
+        }
+    }
+}
