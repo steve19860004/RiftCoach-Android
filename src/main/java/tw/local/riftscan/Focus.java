@@ -17,7 +17,12 @@ final class Focus {
 
     static final class Threat {
         final int level,kind;final String text,voice;boolean speak,enemyCountConfirmed;
-        Threat(int level,int kind,String text,String voice){this.level=level;this.kind=kind;this.text=text;this.voice=voice;}
+        final boolean approachMotionConfirmed;
+        Threat(int level,int kind,String text,String voice){this(level,kind,text,voice,false);}
+        Threat(int level,int kind,String text,String voice,boolean approachMotionConfirmed){
+            this.level=level;this.kind=kind;this.text=text;this.voice=voice;
+            this.approachMotionConfirmed=approachMotionConfirmed;
+        }
     }
     static final class Gone {
         final MapAlerts.Mark at;final long since;final boolean toward,jungler;final String name;boolean lane;
@@ -250,9 +255,9 @@ final class Focus {
             int level=near?3:d<=NEAR||eta<=8?2:1;
             String soon=near?"｜很近，"+retreat():"｜約 "+Math.max(1,eta)+" 秒到，"+retreat();
             best=pick(best,new Threat(level,APPROACH,side+"方"+(who.isEmpty()?"敵人":who)+"正過來"+soon,
-                side+(who.isEmpty()?"有人來":who+"來了")+"，"+retreatVoice()));
+                side+(who.isEmpty()?"有人來":who+"來了")+"，"+retreatVoice(),coming>0));
         }
-        if(coming>=2&&(best==null||best.level<3||best.kind==COUNT))best=(new Threat(3,APPROACH,coming+" 名敵人正往你這邊｜"+retreat(),"多名敵人過來，"+retreatVoice()));
+        if(coming>=2&&(best==null||best.level<3||best.kind==COUNT))best=(new Threat(3,APPROACH,coming+" 名敵人正往你這邊｜"+retreat(),"多名敵人過來，"+retreatVoice(),true));
 
         // 規則 B：附近的敵人消失（進霧或草）
         int[] last=prevPixels;
@@ -308,7 +313,7 @@ final class Focus {
             }
         }
 
-        if(best!=null&&low&&best.level<3&&best.kind!=FIGHT)best=new Threat(best.level+1,best.kind,"低血量｜"+best.text,best.voice);
+        if(best!=null&&low&&best.level<3&&best.kind!=FIGHT)best=new Threat(best.level+1,best.kind,"低血量｜"+best.text,best.voice,best.approachMotionConfirmed);
 
         // 規則 E：隊友在別處開戰（自己身邊沒事時才報）
         if(lastFight==null||now>=fightUntil)fightAt=null;

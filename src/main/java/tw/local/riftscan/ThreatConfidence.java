@@ -41,6 +41,9 @@ final class ThreatConfidence {
     }
     static String labelFor(Focus.Threat threat,MapAlerts.Mark me,
         java.util.List<MapAlerts.Mark> visible,java.util.List<MapAlerts.Mark> confirmed){
+        if(threat.kind==Focus.APPROACH)
+            return new Evidence(0,threat.level,false).label(
+                threat.approachMotionConfirmed?"連續畫面確認逼近":"依方向箭頭推估");
         if(threat.kind==Focus.VANISH)
             return new Evidence(0,threat.level,false).label("消失後位置待確認");
         if(threat.kind==Focus.JUNGLER)
