@@ -39,4 +39,16 @@ public class CaptureHealthTest {
         c.minimapProcessed(14);
         assertEquals("小地圖裁切與辨識｜最近 14 毫秒｜平均 11 毫秒（2 張）",c.minimapTiming());
     }
+    @Test public void mixedFailuresAndStaleCallbacksReportUnusableCapture(){
+        CaptureHealth c=new CaptureHealth();
+        c.success(100,20);
+        c.failure(200,1);
+        c.stale();
+        assertTrue(c.status(300,true,true,true,false).contains("正常"));
+        c.failure(400,1);
+        assertEquals("截圖連續未取得可用畫面｜失敗 2 次、逾時 1 次",
+            c.status(500,true,true,true,false));
+        c.success(600,30);
+        assertTrue(c.status(700,true,true,true,false).contains("正常"));
+    }
 }

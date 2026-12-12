@@ -30,6 +30,8 @@ final class CaptureHealth {
         if(voiceOnly)return "純語音模式：文字浮窗不會出現";
         if(consecutiveFailures>=3)return "截圖連續失敗 "+consecutiveFailures+" 次（代碼 "+lastFailureCode+"）";
         if(consecutiveStaleFrames>=3)return "截圖連續逾時 "+consecutiveStaleFrames+" 次（已捨棄舊畫面）";
+        if(consecutiveFailures+consecutiveStaleFrames>=3)
+            return "截圖連續未取得可用畫面｜失敗 "+consecutiveFailures+" 次、逾時 "+consecutiveStaleFrames+" 次";
         if(lastSuccessAt<0)return "尚未成功擷取遊戲畫面";
         if(now-lastSuccessAt>10000)return "最近成功截圖已超過 10 秒";
         if(!bubbleVisible)return "畫面擷取正常，但主浮窗尚未建立";
