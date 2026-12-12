@@ -182,6 +182,19 @@ public class FocusTest {
         assertTrue(confirmed.speak);
     }
 
+    @Test public void vanishedEnemyIdentityComesFromTheLastVisibleFrame(){
+        Focus f=new Focus();
+        f.enemyNames[0]="測試英雄";
+        int[] visible=withRing(120,150),hidden=withRing(120,150);
+        visible[0]=0xff123456;
+        f.update(List.of(m(180,150)),List.of(),visible,1000,null,false,null,-1);
+        Focus.Threat threat=f.update(List.of(),List.of(),hidden,1700,null,false,
+            (pixels,mark)->pixels[0]==0xff123456?0:-1,-1);
+        assertNotNull(threat);
+        assertEquals(Focus.VANISH,threat.kind);
+        assertTrue(threat.text.startsWith("測試英雄"));
+    }
+
     @Test public void vanishedEnemyTowardMe(){
         Focus f=new Focus();int[] p=withRing(120,150);
         f.update(List.of(m(220,150)),List.of(),p,1000,null,false,null,-1);

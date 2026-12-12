@@ -282,7 +282,7 @@ final class Focus {
             boolean jungler=jg!=null&&jg.seen>=0&&prevAt-jg.seen<=2500&&Math.hypot(jg.x-p1.x,jg.y-p1.y)<25;
             int i=prev.indexOf(p1);boolean lane=i>=0&&i<prevSince.size()&&prevAt-prevSince.get(i)>=LANE_MS;
             if(lane&&!toward&&!jungler)continue;   // 對線對手退回霧裡，不提醒
-            Gone g=new Gone(p1,now,toward,jungler,label(namer,p,p1));g.lane=lane;g.seen=prevAt;
+            Gone g=new Gone(p1,now,toward,jungler,last==null?"":label(namer,last,p1));g.lane=lane;g.seen=prevAt;
             if(o!=null&&prevAt>olderAt){double secs=(prevAt-olderAt)/1000.0;g.vx=(p1.x-o.x)/secs;g.vy=(p1.y-o.y)/secs;
                 double sp=Math.hypot(g.vx,g.vy);if(sp>MAX_SPEED){g.vx*=MAX_SPEED/sp;g.vy*=MAX_SPEED/sp;}}
             gone.add(g);
