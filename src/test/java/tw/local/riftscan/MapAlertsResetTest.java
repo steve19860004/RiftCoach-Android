@@ -48,6 +48,8 @@ public class MapAlertsResetTest {
         assertTrue(alerts.localFriends.isEmpty());
 
         alerts.update(pixels, resumedAt + 1000);
+        assertSame(alerts.cacheRed, alerts.localFoes);
+        assertSame(alerts.cacheBlue, alerts.localFriends);
         assertEquals(1, alerts.localFoes.size());
         assertEquals(1, alerts.localFriends.size());
     }
