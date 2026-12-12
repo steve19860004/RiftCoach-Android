@@ -191,7 +191,11 @@ final class Focus {
         return row>=0&&row<5&&enemyNames[row]!=null&&!enemyNames[row].equals("待確認")?enemyNames[row]:"";
     }
 
-    private Threat pick(Threat best,Threat t){return best==null||t.level>best.level?t:best;}
+    private Threat pick(Threat best,Threat t){
+        if(best==null||t.level>best.level)return t;
+        if(t.level==best.level&&best.kind==COUNT&&t.approachMotionConfirmed)return t;
+        return best;
+    }
 
     /**
      * @param red   這一張的敵方紅點

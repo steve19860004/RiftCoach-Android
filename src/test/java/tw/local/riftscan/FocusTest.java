@@ -92,6 +92,19 @@ public class FocusTest {
         assertTrue(result==null||result.kind!=Focus.APPROACH);
     }
 
+    @Test public void confirmedApproachWinsOverAnEquallySevereCount(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        MapAlerts.Mark stationary=m(120,210);
+        f.update(List.of(m(190,150),stationary),List.of(),p,1000,null,false,null,-1);
+        Focus.Threat count=f.update(List.of(m(180,150),stationary),List.of(),p,1700,null,false,null,-1);
+        assertEquals(Focus.COUNT,count.kind);
+        assertEquals(3,count.level);
+        Focus.Threat approach=f.update(List.of(m(165,150),stationary),List.of(),p,2400,null,false,null,-1);
+        assertEquals(Focus.APPROACH,approach.kind);
+        assertEquals(3,approach.level);
+        assertTrue(approach.approachMotionConfirmed);
+    }
+
     @Test public void standingEnemyIsNotApproach(){
         Focus f=new Focus();int[] p=withRing(120,150);
         for(long t=1000;t<=4000;t+=700){
