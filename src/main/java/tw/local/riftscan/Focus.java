@@ -220,7 +220,7 @@ final class Focus {
             long t=now;
             if(dist(me,m)<=NEAR+20){
                 MapAlerts.Mark p1=MapAlerts.uniqueNeighbor(m,prev);int i=p1==null?-1:prev.indexOf(p1);
-                if(i>=0&&i<prevSince.size())t=prevSince.get(i);
+                if(i>=0&&i<prevSince.size()&&MapAlerts.uniqueNeighbor(p1,red)==m)t=prevSince.get(i);
             }
             since.add(t);
         }
