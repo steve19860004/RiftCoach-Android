@@ -27,12 +27,13 @@ public class ReaderService extends AccessibilityService {
     final Bitmap mapTile=Bitmap.createBitmap(MapAlerts.W,MapAlerts.H,Bitmap.Config.ARGB_8888);
     final Canvas mapCanvas=new Canvas(mapTile);
     final Paint mapPaint=new Paint(Paint.FILTER_BITMAP_FLAG);
+    final Rect mapSrc=new Rect();
     final Rect mapDst=new Rect(0,0,MapAlerts.W,MapAlerts.H);
     String mapHint(Bitmap im,long now){
         int w=im.getWidth(),h=im.getHeight();
         int left=Math.round(w*44f/900),top=Math.round(h*3f/409);
-        Rect src=new Rect(left,top,Math.round(w*183f/900),Math.round(h*144f/409));
-        mapCanvas.drawBitmap(im,src,mapDst,mapPaint);
+        mapSrc.set(left,top,Math.round(w*183f/900),Math.round(h*144f/409));
+        mapCanvas.drawBitmap(im,mapSrc,mapDst,mapPaint);
         mapTile.getPixels(mapPixels,0,MapAlerts.W,0,0,MapAlerts.W,MapAlerts.H);
         int game=match.current(now);
         int side=getSharedPreferences("scan",0).getInt("dragonSide",0);
