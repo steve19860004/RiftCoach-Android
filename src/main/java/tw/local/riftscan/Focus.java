@@ -208,7 +208,12 @@ final class Focus {
         if(now-prevAt>3500){prev=new ArrayList<>();older=new ArrayList<>();prevSince=new ArrayList<>();prevBlue=new ArrayList<>();olderBlue=new ArrayList<>();gone.clear();}
         locate(p,now);
         threat=null;enemiesNear=alliesNear=0;
-        if(me==null||MapAlerts.zone(me)>=BASE_SKIP){gone.clear();shift(red,blue,p,now);return null;}
+        if(me==null||MapAlerts.zone(me)>=BASE_SKIP){
+            gone.clear();
+            since=new ArrayList<>();
+            shift(red,blue,p,now);
+            return null;
+        }
         for(MapAlerts.Mark m:red)if(dist(me,m)<=NEAR)enemiesNear++;
         since=new ArrayList<>();
         for(MapAlerts.Mark m:red){

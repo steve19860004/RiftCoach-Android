@@ -115,6 +115,14 @@ public class FocusTest {
         assertNotSame(base,f.prevPixels);
     }
 
+    @Test public void skippedThreatAnalysisDoesNotInheritAnUnrelatedMarkersAge(){
+        Focus f=new Focus();
+        f.update(List.of(m(180,150)),List.of(),withRing(120,150),1000,null,false,null,-1);
+        assertEquals(List.of(1000L),f.prevSince);
+        assertNull(f.update(List.of(m(40,230)),List.of(),withRing(25,258),1700,null,false,null,-1));
+        assertEquals(List.of(1700L),f.prevSince);
+    }
+
     @Test public void standingEnemyIsNotApproach(){
         Focus f=new Focus();int[] p=withRing(120,150);
         for(long t=1000;t<=4000;t+=700){
