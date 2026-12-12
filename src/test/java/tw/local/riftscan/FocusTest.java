@@ -98,6 +98,22 @@ public class FocusTest {
         assertEquals(2,f.alliesNear);
     }
 
+    @Test public void outnumberedVoiceWaitsUntilTheFullCountIsConfirmed(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        MapAlerts.Mark first=m(160,140),second=m(150,180);
+        List<MapAlerts.Mark> both=List.of(first,second);
+        f.update(List.of(first),List.of(),p,1000,null,false,null,-1);
+        Focus.Threat provisional=f.update(both,List.of(),p,1700,null,false,null,-1);
+        assertEquals(Focus.COUNT,provisional.kind);
+        assertFalse(provisional.speak);
+        Focus.Threat confirmed=f.update(both,List.of(),p,2400,null,false,null,-1);
+        assertEquals(Focus.COUNT,confirmed.kind);
+        assertTrue(confirmed.speak);
+        assertFalse(f.update(both,List.of(),p,3100,null,false,null,-1).speak);
+        assertFalse(f.update(both,List.of(),p,9000,null,false,null,-1).speak);
+        assertTrue(f.update(both,List.of(),p,9700,null,false,null,-1).speak);
+    }
+
     @Test public void vanishedEnemyTowardMe(){
         Focus f=new Focus();int[] p=withRing(120,150);
         f.update(List.of(m(220,150)),List.of(),p,1000,null,false,null,-1);

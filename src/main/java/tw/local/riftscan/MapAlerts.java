@@ -103,7 +103,7 @@ final class MapAlerts {
         }
         return "";
     }
-    private static List<Mark> confirmed(List<Mark> current,List<Mark> previous){
+    static List<Mark> confirmed(List<Mark> current,List<Mark> previous){
         List<Mark> result=new ArrayList<>(),available=new ArrayList<>(previous);
         for(Mark m:current){
             Mark nearest=null;int limit=36*36;
