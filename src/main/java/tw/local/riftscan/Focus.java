@@ -323,7 +323,12 @@ final class Focus {
         if(fight!=null&&(best==null||best.level<2))best=fight;
 
         if(best!=null&&best.kind==COUNT){
-            int confirmedNear=countNear(MapAlerts.confirmed(red,prev),me.x,me.y,NEAR,null);
+            int confirmedNear=0;
+            for(MapAlerts.Mark mark:red){
+                if(dist(me,mark)>NEAR)continue;
+                MapAlerts.Mark prior=MapAlerts.uniqueNeighbor(mark,prev);
+                if(prior!=null&&MapAlerts.uniqueNeighbor(prior,red)==mark)confirmedNear++;
+            }
             best.enemyCountConfirmed=confirmedNear==enemiesNear;
         }
 

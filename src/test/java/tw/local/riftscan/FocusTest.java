@@ -130,6 +130,20 @@ public class FocusTest {
         assertTrue(f.update(both,List.of(),p,9700,null,false,null,-1).speak);
     }
 
+    @Test public void ambiguousMatchesDoNotConfirmTheEnemyCount(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        List<MapAlerts.Mark> ambiguous=List.of(m(170,140),m(170,160));
+        List<MapAlerts.Mark> stable=List.of(m(160,150),m(180,150));
+        f.update(ambiguous,List.of(),p,1000,null,false,null,-1);
+        Focus.Threat unresolved=f.update(stable,List.of(),p,1700,null,false,null,-1);
+        assertEquals(Focus.COUNT,unresolved.kind);
+        assertFalse(unresolved.enemyCountConfirmed);
+        assertFalse(unresolved.speak);
+        Focus.Threat confirmed=f.update(stable,List.of(),p,2400,null,false,null,-1);
+        assertTrue(confirmed.enemyCountConfirmed);
+        assertTrue(confirmed.speak);
+    }
+
     @Test public void vanishedEnemyTowardMe(){
         Focus f=new Focus();int[] p=withRing(120,150);
         f.update(List.of(m(220,150)),List.of(),p,1000,null,false,null,-1);
