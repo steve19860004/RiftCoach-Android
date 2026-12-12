@@ -234,7 +234,7 @@ final class Focus {
             if(p1==null||MapAlerts.uniqueNeighbor(p1,red)!=m||dist(m,p1)<3)continue;
             double step=dist(me,p1)-d;if(step<4)continue;
             MapAlerts.Mark o=MapAlerts.uniqueNeighbor(p1,older);
-            if(o==null||dist(me,o)-dist(me,p1)<2)continue;
+            if(o==null||MapAlerts.uniqueNeighbor(o,prev)!=p1||dist(me,o)-dist(me,p1)<2)continue;
             double secs=Math.max(0.3,(now-olderAt)/1000.0),v=Math.min(MAX_SPEED,(dist(me,o)-d)/secs);
             double eta=Math.max(0,d-20)/Math.max(1,v);
             coming++;

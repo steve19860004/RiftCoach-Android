@@ -84,6 +84,14 @@ public class FocusTest {
         assertNotNull(again);assertFalse(again.speak);
     }
 
+    @Test public void approachRequiresTheSameMarkerAcrossAllThreeFrames(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        f.update(List.of(m(210,150)),List.of(),p,1000,null,false,null,-1);
+        f.update(List.of(m(180,150),m(214,150)),List.of(),p,1700,null,false,null,-1);
+        Focus.Threat result=f.update(List.of(m(170,150)),List.of(),p,2400,null,false,null,-1);
+        assertTrue(result==null||result.kind!=Focus.APPROACH);
+    }
+
     @Test public void standingEnemyIsNotApproach(){
         Focus f=new Focus();int[] p=withRing(120,150);
         for(long t=1000;t<=4000;t+=700){
