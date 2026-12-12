@@ -195,6 +195,17 @@ public class FocusTest {
         assertTrue(threat.text.startsWith("測試英雄"));
     }
 
+    @Test public void vanishedEnemyDoesNotBorrowAnotherMarkersMotion(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        f.update(List.of(m(210,150)),List.of(),p,1000,null,false,null,-1);
+        MapAlerts.Mark vanished=m(180,150);
+        f.update(List.of(vanished,m(214,150)),List.of(),p,1700,null,false,null,-1);
+        f.update(List.of(),List.of(),p,2400,null,false,null,-1);
+        Focus.Gone track=f.gone.stream().filter(g->g.at==vanished).findFirst().orElseThrow();
+        assertFalse(track.toward);
+        assertNull(Focus.predict(track,2400));
+    }
+
     @Test public void vanishedEnemyTowardMe(){
         Focus f=new Focus();int[] p=withRing(120,150);
         f.update(List.of(m(220,150)),List.of(),p,1000,null,false,null,-1);

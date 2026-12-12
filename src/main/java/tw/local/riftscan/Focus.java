@@ -277,6 +277,7 @@ final class Focus {
             boolean dup=false;for(Gone g:gone)if(dist(g.at,p1)<20){dup=true;break;}
             if(dup)continue;
             MapAlerts.Mark o=MapAlerts.uniqueNeighbor(p1,older);
+            if(o!=null&&MapAlerts.uniqueNeighbor(o,prev)!=p1)o=null;
             boolean toward=(o!=null&&dist(me,o)-d>=3)||(last!=null&&facing(last,p1,me));
             if(d>NEAR+20&&!toward)continue;   // 遠的只管朝我走的
             boolean jungler=jg!=null&&jg.seen>=0&&prevAt-jg.seen<=2500&&Math.hypot(jg.x-p1.x,jg.y-p1.y)<25;
