@@ -310,7 +310,9 @@ public class ReaderService extends AccessibilityService {
         String hero=myHero(),head;
         if(t!=null){
             head=t.text;
-            if(t.kind!=Focus.FIGHT){
+            if(t.kind==Focus.COUNT){
+                head+="\n"+(t.enemyCountConfirmed?"敵方人數：連續畫面確認":"敵方人數：待確認");
+            }else if(t.kind!=Focus.FIGHT){
                 ThreatConfidence.Evidence evidence=ThreatConfidence.assess(t.level,focus.me,red,mapAlerts.localFoes);
                 head+="\n"+evidence.label();
             }

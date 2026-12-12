@@ -16,7 +16,7 @@ final class Focus {
     static final String[] DIRS={"右","右下","下","左下","左","左上","上","右上"};
 
     static final class Threat {
-        final int level,kind;final String text,voice;boolean speak;
+        final int level,kind;final String text,voice;boolean speak,enemyCountConfirmed;
         Threat(int level,int kind,String text,String voice){this.level=level;this.kind=kind;this.text=text;this.voice=voice;}
     }
     static final class Gone {
@@ -317,14 +317,15 @@ final class Focus {
         else if(lastFight!=null&&now<fightUntil)fight=new Threat(lastFight.level,FIGHT,lastFight.text,lastFight.voice);
         if(fight!=null&&(best==null||best.level<2))best=fight;
 
+        if(best!=null&&best.kind==COUNT){
+            int confirmedNear=countNear(MapAlerts.confirmed(red,prev),me.x,me.y,NEAR,null);
+            best.enemyCountConfirmed=confirmedNear==enemiesNear;
+        }
+
         // 語音：等級 3 每類 6 秒一次；等級 2 每類 10 秒一次；任兩句至少隔 2.5 秒
         if(best!=null&&now-lastSpoke>=2500){
             // 人數劣勢先顯示文字，紅點都確認後才播放語音。
-            boolean say=best.level>=2;
-            if(say&&best.kind==COUNT){
-                int confirmedNear=countNear(MapAlerts.confirmed(red,prev),me.x,me.y,NEAR,null);
-                say=confirmedNear==enemiesNear;
-            }
+            boolean say=best.level>=2&&(best.kind!=COUNT||best.enemyCountConfirmed);
             if(say&&now>=quiet[best.kind]){best.speak=true;quiet[best.kind]=now+(best.level>=3?6000:10000);lastSpoke=now;}
         }
 

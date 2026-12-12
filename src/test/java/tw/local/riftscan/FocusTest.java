@@ -105,11 +105,15 @@ public class FocusTest {
         f.update(List.of(first),List.of(),p,1000,null,false,null,-1);
         Focus.Threat provisional=f.update(both,List.of(),p,1700,null,false,null,-1);
         assertEquals(Focus.COUNT,provisional.kind);
+        assertFalse(provisional.enemyCountConfirmed);
         assertFalse(provisional.speak);
         Focus.Threat confirmed=f.update(both,List.of(),p,2400,null,false,null,-1);
         assertEquals(Focus.COUNT,confirmed.kind);
+        assertTrue(confirmed.enemyCountConfirmed);
         assertTrue(confirmed.speak);
-        assertFalse(f.update(both,List.of(),p,3100,null,false,null,-1).speak);
+        Focus.Threat coolingDown=f.update(both,List.of(),p,3100,null,false,null,-1);
+        assertTrue(coolingDown.enemyCountConfirmed);
+        assertFalse(coolingDown.speak);
         assertFalse(f.update(both,List.of(),p,9000,null,false,null,-1).speak);
         assertTrue(f.update(both,List.of(),p,9700,null,false,null,-1).speak);
     }
