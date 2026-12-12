@@ -30,4 +30,13 @@ public class CaptureHealthTest {
         assertEquals(3,c.staleFrames);
         assertTrue(c.status(800,true,true,true,false).contains("正常"));
     }
+    @Test public void minimapTimingCountsOnlyCompletedMapSamples(){
+        CaptureHealth c=new CaptureHealth();
+        c.success(100,20);
+        assertEquals("等待小地圖處理",c.minimapTiming());
+        c.minimapProcessed(8);
+        c.stale();
+        c.minimapProcessed(14);
+        assertEquals("小地圖裁切與辨識｜最近 14 毫秒｜平均 11 毫秒（2 張）",c.minimapTiming());
+    }
 }

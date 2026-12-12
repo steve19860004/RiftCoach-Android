@@ -346,7 +346,7 @@ public class ReaderService extends AccessibilityService {
         if(fast&&heat<PowerManager.THERMAL_STATUS_MODERATE&&!getSystemService(PowerManager.class).isPowerSaveMode()&&config.getInt("speed",1)!=0)wait=config.getInt("speed",1)==2?450:600;
         h.postDelayed(tick,wait);
         if(tickAt-pulse>4000){pulse=tickAt;config.edit().putLong("pulse",System.currentTimeMillis()).putString("status","取樣間隔 "+wait+" 毫秒｜"+(busy?"處理中":noCapture?"不擷取":"自動辨識")+"｜熱狀態 "+getSystemService(PowerManager.class).getCurrentThermalStatus()).apply();}
-        if(tickAt-lastHealthWrite>4000){lastHealthWrite=tickAt;config.edit().putString("captureHealth",captureHealth.status(tickAt,inGame(),true,bubble!=null,config.getInt("style",0)==2)).putString("frameState",frameState.current().name()).putInt("captureSuccess",captureHealth.successes).putInt("captureFailures",captureHealth.failures).putInt("staleFrames",captureHealth.staleFrames).apply();}
+        if(tickAt-lastHealthWrite>4000){lastHealthWrite=tickAt;config.edit().putString("captureHealth",captureHealth.status(tickAt,inGame(),true,bubble!=null,config.getInt("style",0)==2)).putString("minimapTiming",captureHealth.minimapTiming()).putString("frameState",frameState.current().name()).putInt("captureSuccess",captureHealth.successes).putInt("captureFailures",captureHealth.failures).putInt("staleFrames",captureHealth.staleFrames).apply();}
         if(config.getLong("cleared",0)!=cleared){cleared=config.getLong("cleared",0);coach=new Coach();review=new Review(config);}if(!inGame()){frameState.reset();coach.clear();if(seen||bubble!=null){review.save();endSummary(config);}mapAlerts.reset();focus.reset();hide();seen=false;return;}
         boolean chosen=false;
         if(chosen!=noCapture){hide();noCapture=chosen;manual=-1;match.confirmed=-1;match.previous=-1;java.util.Arrays.fill(match.pitDue,-1);match.roleTip="";}
@@ -390,7 +390,9 @@ public class ReaderService extends AccessibilityService {
                     String hint="";compact="";
                     boolean focusOn=config.getBoolean("focus",true),mapOn=config.getBoolean("mapAlerts",true);
                     if(hud&&!board&&getSharedPreferences("scan",0).getBoolean("mapAlerts",true)){
-                                                hint=mapHint(im,now);
+                        long mapStarted=SystemClock.elapsedRealtime();
+                        hint=mapHint(im,now);
+                        captureHealth.minimapProcessed(SystemClock.elapsedRealtime()-mapStarted);
                         if(focusOn){hint=focusFrame(config,now,requested);}else{
                         Surprise alarm=mapAlerts.surprise;
                         boolean warning=fast&&now<alarm.until&&alarm.zone>=0;
