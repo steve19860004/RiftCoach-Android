@@ -378,7 +378,7 @@ public class ReaderService extends AccessibilityService {
                     owned[0]=source;
                     Bitmap im=GameFrame.normalize(source,names);owned[0]=im;
                     if(!Names.aspect(im)){
-                        frameState.reset();
+                        frameState.observe(true,false,false,false);
                         mapAlerts.reset();
                         focus.reset();
                         hideFlash();
