@@ -15,4 +15,11 @@ public class FrameStateTest {
         assertEquals(FrameState.Kind.OUTSIDE,s.observe(false,false,false,true));
         assertEquals(FrameState.Kind.OUTSIDE,s.observe(true,false,false,false));
     }
+    @Test public void diagnosticLabelsKeepDraftTentativeAndHandleUnknownValues(){
+        assertEquals("對局畫面",FrameState.diagnosticLabel("HUD"));
+        assertEquals("記分板",FrameState.diagnosticLabel("SCOREBOARD"));
+        assertEquals("疑似選角",FrameState.diagnosticLabel("DRAFT_CANDIDATE"));
+        assertEquals("等待辨識",FrameState.diagnosticLabel("OUTSIDE"));
+        assertEquals("等待辨識",FrameState.diagnosticLabel("UNKNOWN"));
+    }
 }

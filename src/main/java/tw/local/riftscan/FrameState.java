@@ -3,6 +3,15 @@ package tw.local.riftscan;
 /** Conservative, template-backed screen-state classification. Never claim draft champion identities. */
 final class FrameState {
     enum Kind { OUTSIDE, DRAFT_CANDIDATE, HUD, SCOREBOARD }
+    static String diagnosticLabel(String storedKind){
+        if(storedKind==null)return "等待辨識";
+        switch(storedKind){
+            case "HUD":return "對局畫面";
+            case "SCOREBOARD":return "記分板";
+            case "DRAFT_CANDIDATE":return "疑似選角";
+            default:return "等待辨識";
+        }
+    }
     private Kind state=Kind.OUTSIDE;
     private int draftFrames;
     Kind observe(boolean gameForeground,boolean scoreboard,boolean hud,boolean landscape){
