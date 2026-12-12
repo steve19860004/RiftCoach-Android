@@ -16,8 +16,10 @@ final class ThreatConfidence {
             this.confidence=confidence;this.level=level;this.confirmed=confirmed;
         }
         String label(){
+            return label(confirmed?"連續畫面確認":confidence>=40?"單張畫面推估":"位置待確認");
+        }
+        String label(String basis){
             String grade=level>=3?"高":level==2?"中":"低";
-            String basis=confirmed?"連續畫面確認":confidence>=40?"單張畫面推估":"位置待確認";
             return "危險："+grade+"｜"+basis;
         }
     }
@@ -36,6 +38,14 @@ final class ThreatConfidence {
             }
         }
         return new Evidence(score,Math.max(1,Math.min(3,dangerLevel)),stable);
+    }
+    static String labelFor(Focus.Threat threat,MapAlerts.Mark me,
+        java.util.List<MapAlerts.Mark> visible,java.util.List<MapAlerts.Mark> confirmed){
+        if(threat.kind==Focus.VANISH)
+            return new Evidence(0,threat.level,false).label("消失後位置待確認");
+        if(threat.kind==Focus.JUNGLER)
+            return new Evidence(0,threat.level,false).label("依先前目擊推估");
+        return assess(threat.level,me,visible,confirmed).label();
     }
     static boolean maySpeak(int dangerLevel,int confidence) {
         return dangerLevel>=3 && confidence>=65;

@@ -35,4 +35,15 @@ public class ThreatConfidenceTest {
         assertEquals(2,e.level);
     }
 
+    @Test public void inferredThreatsCannotBorrowConfirmationFromVisibleEnemies(){
+        MapAlerts.Mark me=new MapAlerts.Mark(120,150,0);
+        MapAlerts.Mark otherEnemy=new MapAlerts.Mark(180,150,23);
+        java.util.List<MapAlerts.Mark> visible=java.util.List.of(otherEnemy);
+        Focus.Threat vanished=new Focus.Threat(3,Focus.VANISH,"","");
+        Focus.Threat jungler=new Focus.Threat(2,Focus.JUNGLER,"","");
+        assertEquals("危險：高｜消失後位置待確認",
+            ThreatConfidence.labelFor(vanished,me,visible,visible));
+        assertEquals("危險：中｜依先前目擊推估",
+            ThreatConfidence.labelFor(jungler,me,visible,visible));
+    }
 }
