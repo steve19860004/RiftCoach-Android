@@ -3,6 +3,8 @@ package tw.local.riftscan;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 public class MapAlertsResetTest {
@@ -25,6 +27,9 @@ public class MapAlertsResetTest {
         assertEquals(1, alerts.localFoes.size());
         assertEquals(1, alerts.localFriends.size());
 
+        int[] cachedPixels = alerts.cache;
+        Object previousRed = alerts.cacheRed;
+        Object previousBlue = alerts.cacheBlue;
         long resumedAt = 15000;
         if (explicitReset) {
             alerts.reset();
@@ -34,6 +39,9 @@ public class MapAlertsResetTest {
         }
         // The screenshot is unchanged, but confirmation requires two fresh frames.
         alerts.update(pixels, resumedAt);
+        assertSame(cachedPixels, alerts.cache);
+        assertNotSame(previousRed, alerts.cacheRed);
+        assertNotSame(previousBlue, alerts.cacheBlue);
         assertEquals(1, alerts.cacheRed.size());
         assertEquals(1, alerts.cacheBlue.size());
         assertTrue(alerts.localFoes.isEmpty());
