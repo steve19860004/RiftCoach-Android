@@ -23,4 +23,11 @@ public class FrameStateTest {
         assertEquals("等待辨識",FrameState.diagnosticLabel("OUTSIDE"));
         assertEquals("等待辨識",FrameState.diagnosticLabel("UNKNOWN"));
     }
+    @Test public void scoreboardTakesPriorityOverHudAndClearsDraftEvidence(){
+        FrameState s=new FrameState();
+        s.observe(true,false,false,true);
+        s.observe(true,false,false,true);
+        assertEquals(FrameState.Kind.SCOREBOARD,s.observe(true,true,true,true));
+        assertEquals(FrameState.Kind.OUTSIDE,s.observe(true,false,false,true));
+    }
 }

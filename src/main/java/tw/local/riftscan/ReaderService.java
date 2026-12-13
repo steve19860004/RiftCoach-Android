@@ -397,7 +397,6 @@ public class ReaderService extends AccessibilityService {
                     try{
                         board=names.board(small);
                         hud=names.hud(small);
-                        frameState.observe(true,board,hud,true);
                         captureHealth.success(received,received-requested);
                         if(!board&&config.getBoolean("mapAlerts",true)){
                             small.getPixels(hudPixels,19*900+192,900,192,19,100,14);
@@ -411,6 +410,7 @@ public class ReaderService extends AccessibilityService {
                     int clock=match.readClock(im);
                     if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();spells.newMatch();threatTip="";compositionTip="";seen=false;lastBoard=0;}
                     hud=hud||match.current(now)>=0;
+                    frameState.observe(true,board,hud,true);
                     if(hud||board)hudAt=now;else if(now-hudAt>15000)endSummary(config);
                     String hint="";compact="";
                     boolean focusOn=config.getBoolean("focus",true),mapOn=config.getBoolean("mapAlerts",true);
