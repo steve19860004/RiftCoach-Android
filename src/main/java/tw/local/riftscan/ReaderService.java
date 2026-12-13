@@ -373,12 +373,21 @@ public class ReaderService extends AccessibilityService {
                     if(received-requested>2000){frameState.captureInterrupted();captureHealth.stale();busy=false;return;}
                     long frameAt=requested+(received-requested)/2;
                     Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
-                    if(hardware==null){busy=false;return;}
+                    if(hardware==null){
+                        frameState.captureInterrupted();
+                        busy=false;
+                        return;
+                    }
                     Bitmap source;
                     try{
                         source=hardware.copy(Bitmap.Config.ARGB_8888,false);
                     }finally{
                         hardware.recycle();
+                    }
+                    if(source==null){
+                        frameState.captureInterrupted();
+                        busy=false;
+                        return;
                     }
                     owned[0]=source;
                     Bitmap im=GameFrame.normalize(source,names);owned[0]=im;
@@ -486,6 +495,7 @@ public class ReaderService extends AccessibilityService {
                 }catch(RuntimeException ex){
                     // 例外時也要釋放整張截圖，否則每次出錯都會留下一張全螢幕點陣圖
                     if(owned[0]!=null)owned[0].recycle();
+                    frameState.captureInterrupted();
                     busy=false;report("畫面分析",ex);
                 }
             }});
