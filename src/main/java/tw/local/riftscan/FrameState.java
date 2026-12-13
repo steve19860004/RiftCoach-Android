@@ -23,6 +23,10 @@ final class FrameState {
         else {draftFrames++;state=draftFrames>=3?Kind.DRAFT_CANDIDATE:Kind.OUTSIDE;}
         return state;
     }
+    void captureInterrupted(){
+        draftFrames=0;
+        if(state==Kind.DRAFT_CANDIDATE)state=Kind.OUTSIDE;
+    }
     Kind current(){return state;}
     void reset(){state=Kind.OUTSIDE;draftFrames=0;}
 }

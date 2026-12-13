@@ -364,13 +364,13 @@ public class ReaderService extends AccessibilityService {
         busy=true;
         final long requested=SystemClock.elapsedRealtime();
         takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
-            public void onFailure(int code){captureHealth.failure(SystemClock.elapsedRealtime(),code);config.edit().putInt("errors",config.getInt("errors",0)+1).apply();busy=false;if(match.current(SystemClock.elapsedRealtime())<0)hide();}
+            public void onFailure(int code){frameState.captureInterrupted();captureHealth.failure(SystemClock.elapsedRealtime(),code);config.edit().putInt("errors",config.getInt("errors",0)+1).apply();busy=false;if(match.current(SystemClock.elapsedRealtime())<0)hide();}
             public void onSuccess(ScreenshotResult result){
                 Bitmap[] owned={null};
                 try(HardwareBuffer buffer=result.getHardwareBuffer()){
                     if(stopped||!inGame()||false){busy=false;return;}
                     long received=SystemClock.elapsedRealtime();
-                    if(received-requested>2000){captureHealth.stale();busy=false;return;}
+                    if(received-requested>2000){frameState.captureInterrupted();captureHealth.stale();busy=false;return;}
                     long frameAt=requested+(received-requested)/2;
                     Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
                     if(hardware==null){busy=false;return;}

@@ -30,4 +30,19 @@ public class FrameStateTest {
         assertEquals(FrameState.Kind.SCOREBOARD,s.observe(true,true,true,true));
         assertEquals(FrameState.Kind.OUTSIDE,s.observe(true,false,false,true));
     }
+    @Test public void interruptedCaptureBreaksTheDraftEvidenceStreak(){
+        FrameState s=new FrameState();
+        s.observe(true,false,false,true);
+        s.observe(true,false,false,true);
+        s.captureInterrupted();
+        assertEquals(FrameState.Kind.OUTSIDE,s.observe(true,false,false,true));
+        assertEquals(FrameState.Kind.OUTSIDE,s.observe(true,false,false,true));
+        assertEquals(FrameState.Kind.DRAFT_CANDIDATE,s.observe(true,false,false,true));
+        s.captureInterrupted();
+        assertEquals(FrameState.Kind.OUTSIDE,s.current());
+
+        s.observe(true,false,true,true);
+        s.captureInterrupted();
+        assertEquals(FrameState.Kind.HUD,s.current());
+    }
 }
