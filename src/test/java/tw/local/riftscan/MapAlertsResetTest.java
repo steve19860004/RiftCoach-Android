@@ -16,6 +16,25 @@ public class MapAlertsResetTest {
         assertIdenticalFramesRecover(false);
     }
 
+    @Test public void reusedInputBufferDoesNotHideChangedPixels(){
+        MapAlerts alerts = new MapAlerts();
+        int[] pixels = new int[MapAlerts.W * MapAlerts.H];
+        alerts.update(pixels, 10000);
+        assertTrue(alerts.cacheRed.isEmpty());
+
+        drawMarker(pixels, 61, 81, 0xffff0000);
+        alerts.update(pixels, 11000);
+        assertEquals(1, alerts.cacheRed.size());
+        assertTrue(alerts.localFoes.isEmpty());
+
+        alerts.update(pixels, 12000);
+        assertEquals(1, alerts.localFoes.size());
+
+        java.util.Arrays.fill(pixels, 0);
+        alerts.update(pixels, 13000);
+        assertTrue(alerts.localFoes.isEmpty());
+    }
+
     private static void assertIdenticalFramesRecover(boolean explicitReset) {
         MapAlerts alerts = new MapAlerts();
         int[] pixels = new int[MapAlerts.W * MapAlerts.H];

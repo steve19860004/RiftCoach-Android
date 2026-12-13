@@ -106,6 +106,7 @@ final class MapAlerts {
     private static List<Mark> confirmed(List<Mark> current,List<Mark> previous){
         // Identical pixels reuse the same detected markers across consecutive frames.
         if(current==previous)return current;
+        if(current.isEmpty()||previous.isEmpty())return List.of();
         List<Mark> result=new ArrayList<>(),available=new ArrayList<>(previous);
         for(Mark m:current){
             Mark nearest=null;int limit=36*36;
