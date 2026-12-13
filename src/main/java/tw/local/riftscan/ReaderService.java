@@ -374,7 +374,12 @@ public class ReaderService extends AccessibilityService {
                     long frameAt=requested+(received-requested)/2;
                     Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
                     if(hardware==null){busy=false;return;}
-                    Bitmap source=hardware.copy(Bitmap.Config.ARGB_8888,false);hardware.recycle();
+                    Bitmap source;
+                    try{
+                        source=hardware.copy(Bitmap.Config.ARGB_8888,false);
+                    }finally{
+                        hardware.recycle();
+                    }
                     owned[0]=source;
                     Bitmap im=GameFrame.normalize(source,names);owned[0]=im;
                     if(!Names.aspect(im)){
@@ -388,10 +393,20 @@ public class ReaderService extends AccessibilityService {
                         return;
                     }
                     Bitmap small=Bitmap.createScaledBitmap(im,900,409,true);
-                    boolean board=names.board(small),hud=names.hud(small);
-                    frameState.observe(true,board,hud,true);
-                    captureHealth.success(received,received-requested);
-                    if(!board&&config.getBoolean("mapAlerts",true)){small.getPixels(hudPixels,19*900+192,900,192,19,100,14);small.getPixels(hudPixels,148*900+425,900,425,148,73,25);jungle.field.hud(hudPixels);} if(small!=im)small.recycle();
+                    boolean board,hud;
+                    try{
+                        board=names.board(small);
+                        hud=names.hud(small);
+                        frameState.observe(true,board,hud,true);
+                        captureHealth.success(received,received-requested);
+                        if(!board&&config.getBoolean("mapAlerts",true)){
+                            small.getPixels(hudPixels,19*900+192,900,192,19,100,14);
+                            small.getPixels(hudPixels,148*900+425,900,425,148,73,25);
+                            jungle.field.hud(hudPixels);
+                        }
+                    }finally{
+                        if(small!=im)small.recycle();
+                    }
                     long now=SystemClock.elapsedRealtime();
                     int clock=match.readClock(im);
                     if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();spells.newMatch();threatTip="";compositionTip="";seen=false;lastBoard=0;}
