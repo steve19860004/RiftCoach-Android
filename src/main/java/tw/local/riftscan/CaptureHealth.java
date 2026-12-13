@@ -5,16 +5,17 @@ final class CaptureHealth {
     int successes, failures, consecutiveFailures, staleFrames, consecutiveStaleFrames;
     long lastSuccessAt=-1, lastFailureAt=-1, lastLatencyMs=-1;
     int lastFailureCode=-1;
-    private long minimapSamples, minimapTotalMs, minimapLastMs;
-    void minimapProcessed(long durationMs){
+    private long minimapSamples, minimapTotalMs, minimapLastMs, minimapCacheHits;
+    void minimapProcessed(long durationMs,boolean cacheHit){
         minimapLastMs=Math.max(0,durationMs);
         minimapTotalMs+=minimapLastMs;
         minimapSamples++;
+        if(cacheHit)minimapCacheHits++;
     }
     String minimapTiming(){
         if(minimapSamples==0)return "等待小地圖處理";
         return "小地圖裁切與辨識｜最近 "+minimapLastMs+" 毫秒｜平均 "+
-            minimapTotalMs/minimapSamples+" 毫秒（"+minimapSamples+" 張）";
+            minimapTotalMs/minimapSamples+" 毫秒（"+minimapSamples+" 張，重用辨識 "+minimapCacheHits+" 張）";
     }
     void success(long now,long latency) {
         successes++;consecutiveFailures=0;consecutiveStaleFrames=0;lastSuccessAt=now;lastLatencyMs=Math.max(0,latency);

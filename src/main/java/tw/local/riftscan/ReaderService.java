@@ -417,7 +417,7 @@ public class ReaderService extends AccessibilityService {
                     if(hud&&!board&&getSharedPreferences("scan",0).getBoolean("mapAlerts",true)){
                         long mapStarted=SystemClock.elapsedRealtime();
                         hint=mapHint(im,now);
-                        captureHealth.minimapProcessed(SystemClock.elapsedRealtime()-mapStarted);
+                        captureHealth.minimapProcessed(SystemClock.elapsedRealtime()-mapStarted,mapAlerts.reusedDetections);
                         if(focusOn){hint=focusFrame(config,now,requested);}else{
                         Surprise alarm=mapAlerts.surprise;
                         boolean warning=fast&&now<alarm.until&&alarm.zone>=0;

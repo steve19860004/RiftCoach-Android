@@ -180,10 +180,11 @@ final class MapAlerts {
     }
     List<Mark> localFriends=java.util.Collections.emptyList(),localFoes=java.util.Collections.emptyList(); final DragonPlan plan=new DragonPlan(); int pitSide,pitLeft; boolean estimated; Jungle jungle; int[] cache; List<Mark> cacheRed,cacheBlue; int voiceZone=-1; private String eventText="";
     private long eventUntil;
+    boolean reusedDetections;
     final Surprise surprise=new Surprise(); boolean urgent; void reset(){surprise.clear();urgent=false;plan.reset();
         java.util.Arrays.fill(laneTracked,false);java.util.Arrays.fill(laneGone,false);java.util.Arrays.fill(entryMark,null);eventUntil=0;
         // Keep the pixel buffer allocated, but invalidate the detections.
-        cacheRed=null;cacheBlue=null;
+        cacheRed=null;cacheBlue=null;reusedDetections=false;
         localFriends=List.of();localFoes=List.of();voiceZone=-1;
         older=List.of();olderAt=0;previousAllies=List.of();previous=List.of();previousAt=-10000;expires=0;alert="";
         java.util.Arrays.fill(active,false);java.util.Arrays.fill(lastSeen,0);
@@ -192,7 +193,9 @@ final class MapAlerts {
     String update(int[] pixels,long now,String objective){return update(pixels,now,objective,objective);}
     String update(int[] pixels,long now,String upper,String lower){
         voiceZone=-1; if(now-previousAt>3500)reset();
-        boolean same=cacheRed!=null&&java.util.Arrays.equals(cache,pixels); List<Mark> marks=same?cacheRed:detect(pixels);
+        boolean same=cacheRed!=null&&java.util.Arrays.equals(cache,pixels);
+        reusedDetections=same;
+        List<Mark> marks=same?cacheRed:detect(pixels);
         List<Mark> allies=same?cacheBlue:detect(pixels,true);if(!same){if(cache==null||cache.length!=pixels.length)cache=new int[pixels.length];System.arraycopy(pixels,0,cache,0,pixels.length);cacheRed=marks;cacheBlue=allies;}
         urgent=surprise.scan(marks,pixels,now); List<Mark> foes=confirmed(marks,previous),friends=confirmed(allies,previousAllies);
         localFriends=friends;localFoes=foes;previousAllies=allies; if(jungle!=null){jungle.track(pixels,foes,now);jungle.field.position(friends,foes);jungle.field.wave(pixels,now);}

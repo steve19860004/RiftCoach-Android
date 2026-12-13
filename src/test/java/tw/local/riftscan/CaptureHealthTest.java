@@ -34,10 +34,10 @@ public class CaptureHealthTest {
         CaptureHealth c=new CaptureHealth();
         c.success(100,20);
         assertEquals("等待小地圖處理",c.minimapTiming());
-        c.minimapProcessed(8);
+        c.minimapProcessed(8,false);
         c.stale();
-        c.minimapProcessed(14);
-        assertEquals("小地圖裁切與辨識｜最近 14 毫秒｜平均 11 毫秒（2 張）",c.minimapTiming());
+        c.minimapProcessed(14,true);
+        assertEquals("小地圖裁切與辨識｜最近 14 毫秒｜平均 11 毫秒（2 張，重用辨識 1 張）",c.minimapTiming());
     }
     @Test public void mixedFailuresAndStaleCallbacksReportUnusableCapture(){
         CaptureHealth c=new CaptureHealth();
