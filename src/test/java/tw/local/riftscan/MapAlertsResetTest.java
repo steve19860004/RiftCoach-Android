@@ -35,6 +35,19 @@ public class MapAlertsResetTest {
         assertTrue(alerts.localFoes.isEmpty());
     }
 
+    @Test public void outlineShortcutPreservesTheMinimumDetectableRing(){
+        MapAlerts alerts = new MapAlerts();
+        int[] pixels = new int[MapAlerts.W * MapAlerts.H];
+        drawMarker(pixels, 61, 81, 0xffff0000);
+        // Leave 19 hits while preserving the eight angles used by the precheck.
+        for (int angle : new int[]{1, 2, 4, 5, 7}) {
+            pixels[markerPixel(61, 81, angle)] = 0;
+        }
+        assertEquals(1, alerts.detect(pixels).size());
+        pixels[markerPixel(61, 81, 8)] = 0;
+        assertTrue(alerts.detect(pixels).isEmpty());
+    }
+
     private static void assertIdenticalFramesRecover(boolean explicitReset) {
         MapAlerts alerts = new MapAlerts();
         int[] pixels = new int[MapAlerts.W * MapAlerts.H];
@@ -75,10 +88,14 @@ public class MapAlertsResetTest {
 
     private static void drawMarker(int[] pixels, int centerX, int centerY, int color) {
         for (int angle = 0; angle < MapAlerts.ANGLES; angle++) {
-            double radians = angle * 2 * Math.PI / MapAlerts.ANGLES;
-            int x = centerX + (int) Math.round(13 * Math.cos(radians));
-            int y = centerY + (int) Math.round(13 * Math.sin(radians));
-            pixels[y * MapAlerts.W + x] = color;
+            pixels[markerPixel(centerX, centerY, angle)] = color;
         }
+    }
+
+    private static int markerPixel(int centerX, int centerY, int angle) {
+        double radians = angle * 2 * Math.PI / MapAlerts.ANGLES;
+        int x = centerX + (int) Math.round(13 * Math.cos(radians));
+        int y = centerY + (int) Math.round(13 * Math.sin(radians));
+        return y * MapAlerts.W + x;
     }
 }

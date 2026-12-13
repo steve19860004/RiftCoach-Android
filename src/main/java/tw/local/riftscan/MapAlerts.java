@@ -7,6 +7,7 @@ import java.util.List;
 /** Enemy portrait outlines on the standard iQOO mini-map, normalized to 278 x 282. */
 final class MapAlerts {
     static final int W=278,H=282,ANGLES=24;
+    private static final int MIN_RING_HITS=19;
     private static final int[][] RINGS=new int[5][ANGLES];
     static {
         for(int i=0;i<5;i++)for(int a=0;a<ANGLES;a++){
@@ -35,8 +36,7 @@ final class MapAlerts {
                            : r>=48 && 100*r>135*g+800 && 100*r>122*b+800;
             if(outline[i])outlinePixels++;
         }
-        // An accepted ring needs at least 19 matching pixels.
-        if(outlinePixels<19)return List.of();
+        if(outlinePixels<MIN_RING_HITS)return List.of();
         List<Mark> candidates=new ArrayList<>();
         for(int y=15;y<H-15;y+=2)for(int x=15;x<W-15;x+=2){
             int center=y*W+x,best=0;
@@ -47,7 +47,7 @@ final class MapAlerts {
                 for(int d:ring)if(outline[center+d])hits++;
                 best=Math.max(best,hits);
             }
-            if(best>=19){
+            if(best>=MIN_RING_HITS){
                 int inside=0;
                 for(int dy=-6;dy<=6;dy+=3)for(int dx=-6;dx<=6;dx+=3)if(outline[center+dy*W+dx])inside++;
                 if(inside<=18)candidates.add(new Mark(x,y,best));
