@@ -458,8 +458,14 @@ public class ReaderService extends AccessibilityService {
                     if(board&&(!seen||now-lastBoard>8000)&&now-lastBoard>3000){detachBubble();
                         seen=true;lastBoard=now;
                         int boardTime=match.boardTime(clock,frameAt);
-                        owned[0]=null;
-                        worker.submit(()->{BoardStats[] stats={null};String msg;int[] pits={-1,-1};try{pits=names.readPits(im);msg=names.read(im);jungle.board(im,msg);if(config.getBoolean("enemyFlash",true)&&spells.ready()){try{Bitmap sb=Bitmap.createScaledBitmap(im,1100,500,true);int[] sp=new int[550000];sb.getPixels(sp,0,1100,0,0,1100,500);if(sb!=im)sb.recycle();long t0=SystemClock.elapsedRealtime();h.post(()->spells.board(sp,1100,t0));}catch(RuntimeException e){report("敵方閃現",e);}}try{stats[0]=BoardStats.read(names,im,msg);}catch(Exception e){report("記分板統計",e);}}catch(Exception e){report("記分板讀名",e);msg="讀名失敗，請重新開啟記分板。";}finally{im.recycle();}
+                        worker.submit(()->{BoardStats[] stats={null};String msg;int[] pits={-1,-1};try{pits=names.readPits(im);msg=names.read(im);jungle.board(im,msg);if(config.getBoolean("enemyFlash",true)&&spells.ready()){try{Bitmap sb=Bitmap.createScaledBitmap(im,1100,500,true);int[] sp;
+                                    try{
+                                        sp=new int[550000];
+                                        sb.getPixels(sp,0,1100,0,0,1100,500);
+                                    }finally{
+                                        if(sb!=im)sb.recycle();
+                                    }
+                                    long t0=SystemClock.elapsedRealtime();h.post(()->spells.board(sp,1100,t0));}catch(RuntimeException e){report("敵方閃現",e);}}try{stats[0]=BoardStats.read(names,im,msg);}catch(Exception e){report("記分板統計",e);}}catch(Exception e){report("記分板讀名",e);msg="讀名失敗，請重新開啟記分板。";}finally{im.recycle();}
                             final int[] timers=pits;final String report=msg;h.post(()->{busy=false;if(stopped)return;
                                 getSharedPreferences("scan",0).edit().putString("last",report).apply();
                                 match.sync(boardTime,timers); if(stats[0]!=null)review.board(boardTime,stats[0]);
@@ -471,7 +477,9 @@ public class ReaderService extends AccessibilityService {
                                     threatTip=names.threats(myHero(),foes);threatTipAt=SystemClock.elapsedRealtime();
                                 }
                                 if(inGame()&&stats[0]!=null)config.edit().putString("last",report+"\n"+stats[0].summary()).apply();
-                            });});return;
+                            });});
+                        owned[0]=null;
+                        return;
                     }
                     if(!board)seen=false;
                     im.recycle();busy=false;
