@@ -28,11 +28,15 @@ final class MapAlerts {
     private String alert="";
     List<Mark> detect(int[] pixels){return detect(pixels,false);}
     List<Mark> detect(int[] pixels,boolean ally){
+        int outlinePixels=0;
         for(int i=0;i<outline.length;i++){
             int c=pixels[i],r=(c>>16)&255,g=(c>>8)&255,b=c&255;
             outline[i]=ally ? b>=65 && b-r>=27 && g-r>=13 && b>=g+4
                            : r>=48 && 100*r>135*g+800 && 100*r>122*b+800;
+            if(outline[i])outlinePixels++;
         }
+        // An accepted ring needs at least 19 matching pixels.
+        if(outlinePixels<19)return List.of();
         List<Mark> candidates=new ArrayList<>();
         for(int y=15;y<H-15;y+=2)for(int x=15;x<W-15;x+=2){
             int center=y*W+x,best=0;
