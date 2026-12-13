@@ -49,6 +49,36 @@ public class MapAlertsResetTest {
         assertTrue(alerts.detect(pixels).isEmpty());
     }
 
+    @Test public void replaysCapturedMinimapAcrossAReset() throws Exception {
+        byte[] rgb;
+        try (java.io.InputStream fixture = getClass().getResourceAsStream("/map_base.rgb")) {
+            org.junit.Assert.assertNotNull(fixture);
+            rgb = fixture.readAllBytes();
+        }
+        int[] pixels = new int[MapAlerts.W * MapAlerts.H];
+        assertEquals(pixels.length * 3, rgb.length);
+        for (int i = 0; i < pixels.length; i++) {
+            pixels[i] = 0xff000000 | (rgb[3*i] & 255) << 16
+                | (rgb[3*i+1] & 255) << 8 | (rgb[3*i+2] & 255);
+        }
+
+        MapAlerts alerts = new MapAlerts();
+        alerts.update(pixels, 10000);
+        alerts.update(pixels, 11000);
+        int foes = alerts.localFoes.size(), friends = alerts.localFriends.size();
+        assertTrue(foes + friends > 0);
+
+        alerts.reset();
+        alerts.update(pixels, 12000);
+        assertFalse(alerts.reusedDetections);
+        assertTrue(alerts.localFoes.isEmpty());
+        assertTrue(alerts.localFriends.isEmpty());
+        alerts.update(pixels, 13000);
+        assertTrue(alerts.reusedDetections);
+        assertEquals(foes, alerts.localFoes.size());
+        assertEquals(friends, alerts.localFriends.size());
+    }
+
     private static void assertIdenticalFramesRecover(boolean explicitReset) {
         MapAlerts alerts = new MapAlerts();
         int[] pixels = new int[MapAlerts.W * MapAlerts.H];
