@@ -159,6 +159,15 @@ class Names implements AutoCloseable {
         return me+"若對線"+foe+"｜"+tip;
     }
     /** 聚焦模式：對「我的英雄」威脅最高的兩個敵人，各附一句應對。 */
+    /** 3.6 依敵方陣容的出裝建議。 */
+    String build(String me,String[] enemies){
+        try{
+            String[] foeRoles=new String[enemies.length];
+            for(int i=0;i<enemies.length;i++)foeRoles[i]=roles.has(enemies[i])?roles.getJSONArray(enemies[i]).optString(0):"";
+            String mine=roles.has(me)?roles.getJSONArray(me).optString(0):"";
+            return Build.advice(mine,enemies,foeRoles);
+        }catch(Exception e){return "";}
+    }
     String threats(String me,String[] enemies){
         try{
             if(!roles.has(me))return "";
