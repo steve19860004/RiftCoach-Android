@@ -28,6 +28,8 @@ final class Options {
  static void add(Home h,LinearLayout p){
   toggle(h,p,"focus","只看我的英雄（聚焦模式）",true);
   h.label(p,"聚焦模式只提醒跟你有關的事：敵人往你接近、附近敵人消失、打野往你這邊、附近敵多友少。全圖紅點、別路動向、隊友復活、經濟差等提醒都會關掉；龍團分析只在你靠近龍坑時出現。提醒會直接說往哪退或怎麼支援；中級以上提醒會播語音（手機內建中文語音，沒有時改播「注意附近」），同類有冷卻。關掉就回到原本的全圖提醒。",14);
+  toggle(h,p,"strategy","戰略指令：浮窗第一行直接說進攻／推線／吃兵／撤退／支援",true);
+  toggle(h,p,"build","出裝建議：開記分板認出敵方後，依陣容建議防裝與重傷",true);
   toggle(h,p,"radar","浮窗小雷達：敵人位置、推估位置與撤退箭頭",true);
   toggle(h,p,"timing","龍／巴龍提早移動提醒",true);
   toggle(h,p,"flashButton","「閃」按鈕：交閃現後點一下，冷卻好了語音提醒",true);

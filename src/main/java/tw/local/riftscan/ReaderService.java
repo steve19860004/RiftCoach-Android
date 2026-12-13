@@ -21,6 +21,8 @@ public class ReaderService extends AccessibilityService {
     final Focus focus=new Focus(); final Speaker speaker=new Speaker(); final Timing timing=new Timing(); final SpellTimer spells=new SpellTimer();
     Radar radar; TextView flashButton; int radarLevel; boolean radarWanted;
     String threatTip=""; long threatTipAt=-100000;
+    /** 3.6：明確戰略指令與依敵方陣容的出裝建議。 */
+    final Strategy strategy=new Strategy(); String buildTip=""; long buildAt=-100000;
     final int[] mapPixels=new int[MapAlerts.W*MapAlerts.H];
     String mapHint(Bitmap im,long now){
         int w=im.getWidth(),h=im.getHeight();
@@ -291,6 +293,11 @@ public class ReaderService extends AccessibilityService {
         timing.flashCd=config.getInt("flashCd",150);
         // 閃現好了：這一幀語音被別的提醒佔用時先不消耗，下一幀再播，不會漏報
         if(!busyVoice&&config.getBoolean("voice",true)&&timing.flashReady(now)&&speaker.say(this,voice,"閃現好了")){voice.last=now;busyVoice=true;}
+        // 3.6 明確戰略指令：每張只給一個「現在該做什麼」
+        int gap=review.boardAt>=0&&game>=review.boardAt&&game-review.boardAt<=120?review.gap:Integer.MIN_VALUE;
+        Strategy.Order order=config.getBoolean("strategy",true)?strategy.update(focus,t,red,field.low>=2,gap,mapAlerts.pitLeft,now):null;
+        if(order!=null&&strategy.speak&&!busyVoice&&config.getBoolean("voice",true)&&speaker.say(this,voice,order.voice)){voice.last=now;busyVoice=true;}
+        String cmd=order==null?"":order.line();
         updateFlash(config,now);
         spells.haste=config.getInt("summonerHaste",0);
         int ready=busyVoice||!config.getBoolean("voice",true)?-1:spells.justReady(now);
@@ -303,7 +310,7 @@ public class ReaderService extends AccessibilityService {
         if(t!=null)head=t.text;
         else if(focus.me==null)head="我："+hero+"｜小地圖位置待確認";
         else head="我："+hero+"｜"+MapAlerts.ZONES[MapAlerts.zone(focus.me)]+" 附近敵 "+focus.enemiesNear+"、友 "+focus.alliesNear;
-        StringBuilder out=new StringBuilder(head);
+        StringBuilder out=new StringBuilder(cmd.isEmpty()?head:cmd+"\n"+head);
         if(obj!=null&&(t==null||t.kind>=Focus.FIGHT||t.level<3))out.append("\n").append(obj.text);
         int fl=timing.flashLeft(now);if(fl>0)out.append("\n閃現 ").append(fl).append(" 秒");
         String foeFlash=spells.line(now);if(!foeFlash.isEmpty())out.append("\n").append(foeFlash);
@@ -311,7 +318,10 @@ public class ReaderService extends AccessibilityService {
         if(!field.lane.isEmpty()&&focus.me!=null&&field.lane.startsWith(MapAlerts.ZONES[MapAlerts.zone(focus.me)]))out.append("\n").append(field.lane).append("｜你這路，留意回防");
         String brief=match.brief(game);if(!brief.isEmpty())out.append("\n").append(brief);
         if(t==null){String tip=!threatTip.isEmpty()&&now-threatTipAt<25000?threatTip:match.roleTip;if(!tip.isEmpty())out.append("\n").append(tip);}
-        compact=head+(brief.isEmpty()?"":"｜"+brief);
+        // 出裝建議：開記分板後 40 秒內，或人在泉水時顯示
+        boolean shop=focus.me!=null&&MapAlerts.zone(focus.me)==7;
+        if(!buildTip.isEmpty()&&(t==null||t.level<2)&&(now-buildAt<40000||shop))out.append("\n").append(buildTip);
+        compact=(cmd.isEmpty()?"":cmd+"｜")+head+(brief.isEmpty()?"":"｜"+brief);
         if(config.getBoolean("voice",true)&&atPit&&(t==null||!t.speak)){
             int cue=plan.pending(now);
             if(cue>=0){voice.announce(this,cue,now);if(voice.last==now){plan.said=cue;plan.spoken=now;}}
@@ -364,7 +374,7 @@ public class ReaderService extends AccessibilityService {
                     if(!board&&config.getBoolean("mapAlerts",true)){small.getPixels(hudPixels,19*900+192,900,192,19,100,14);small.getPixels(hudPixels,148*900+425,900,425,148,73,25);jungle.field.hud(hudPixels);} if(small!=im)small.recycle();
                     long now=SystemClock.elapsedRealtime();
                     int clock=match.readClock(im);
-                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();timing.newMatch();spells.newMatch();threatTip="";seen=false;lastBoard=0;}
+                    if(match.observe(clock,frameAt)){getSharedPreferences("scan",0).edit().remove("dragonSide").remove("opponent").remove("boardReport").remove("myHero").apply();review.save();coach=new Coach();review=new Review(config);jungle.field=new Field();mapAlerts.reset();jungle.newMatch();focus.newMatch();strategy.reset();buildTip="";buildAt=-100000;timing.newMatch();spells.newMatch();threatTip="";seen=false;lastBoard=0;}
                     hud=hud||match.current(now)>=0;
                     if(hud||board)hudAt=now;else if(now-hudAt>15000)endSummary(config);
                     String hint="";compact="";
@@ -422,6 +432,7 @@ public class ReaderService extends AccessibilityService {
                                     String[] foes=line.substring(3).split("、");
                                     for(int i=0;i<5&&i<foes.length;i++){focus.enemyNames[i]=foes[i];spells.names[i]=foes[i];}
                                     threatTip=names.threats(myHero(),foes);threatTipAt=SystemClock.elapsedRealtime();
+                                    if(config.getBoolean("build",true)){String b=names.build(myHero(),foes);if(!b.isEmpty()){buildTip=b;buildAt=threatTipAt;}}
                                 }
                                 if(inGame()&&stats[0]!=null)config.edit().putString("last",report+"\n"+stats[0].summary()).apply();
                             });});return;
