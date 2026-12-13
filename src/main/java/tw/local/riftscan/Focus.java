@@ -16,8 +16,13 @@ final class Focus {
     static final String[] DIRS={"右","右下","下","左下","左","左上","上","右上"};
 
     static final class Threat {
-        final int level,kind;final String text,voice;boolean speak;
-        Threat(int level,int kind,String text,String voice){this.level=level;this.kind=kind;this.text=text;this.voice=voice;}
+        final int level,kind;final String text,voice;boolean speak,enemyCountConfirmed;
+        final boolean approachMotionConfirmed;
+        Threat(int level,int kind,String text,String voice){this(level,kind,text,voice,false);}
+        Threat(int level,int kind,String text,String voice,boolean approachMotionConfirmed){
+            this.level=level;this.kind=kind;this.text=text;this.voice=voice;
+            this.approachMotionConfirmed=approachMotionConfirmed;
+        }
     }
     static final class Gone {
         final MapAlerts.Mark at;final long since;final boolean toward,jungler;final String name;boolean lane;
@@ -186,7 +191,11 @@ final class Focus {
         return row>=0&&row<5&&enemyNames[row]!=null&&!enemyNames[row].equals("待確認")?enemyNames[row]:"";
     }
 
-    private Threat pick(Threat best,Threat t){return best==null||t.level>best.level?t:best;}
+    private Threat pick(Threat best,Threat t){
+        if(best==null||t.level>best.level)return t;
+        if(t.level==best.level&&best.kind==COUNT&&t.approachMotionConfirmed)return t;
+        return best;
+    }
 
     /**
      * @param red   這一張的敵方紅點
@@ -199,14 +208,19 @@ final class Focus {
         if(now-prevAt>3500){prev=new ArrayList<>();older=new ArrayList<>();prevSince=new ArrayList<>();prevBlue=new ArrayList<>();olderBlue=new ArrayList<>();gone.clear();}
         locate(p,now);
         threat=null;enemiesNear=alliesNear=0;
-        if(me==null||MapAlerts.zone(me)>=BASE_SKIP){gone.clear();shift(red,blue,now);return null;}
+        if(me==null||MapAlerts.zone(me)>=BASE_SKIP){
+            gone.clear();
+            since=new ArrayList<>();
+            shift(red,blue,p,now);
+            return null;
+        }
         for(MapAlerts.Mark m:red)if(dist(me,m)<=NEAR)enemiesNear++;
         since=new ArrayList<>();
         for(MapAlerts.Mark m:red){
             long t=now;
             if(dist(me,m)<=NEAR+20){
                 MapAlerts.Mark p1=MapAlerts.uniqueNeighbor(m,prev);int i=p1==null?-1:prev.indexOf(p1);
-                if(i>=0&&i<prevSince.size())t=prevSince.get(i);
+                if(i>=0&&i<prevSince.size()&&MapAlerts.uniqueNeighbor(p1,red)==m)t=prevSince.get(i);
             }
             since.add(t);
         }
@@ -229,7 +243,7 @@ final class Focus {
             if(p1==null||MapAlerts.uniqueNeighbor(p1,red)!=m||dist(m,p1)<3)continue;
             double step=dist(me,p1)-d;if(step<4)continue;
             MapAlerts.Mark o=MapAlerts.uniqueNeighbor(p1,older);
-            if(o==null||dist(me,o)-dist(me,p1)<2)continue;
+            if(o==null||MapAlerts.uniqueNeighbor(o,prev)!=p1||dist(me,o)-dist(me,p1)<2)continue;
             double secs=Math.max(0.3,(now-olderAt)/1000.0),v=Math.min(MAX_SPEED,(dist(me,o)-d)/secs);
             double eta=Math.max(0,d-20)/Math.max(1,v);
             coming++;
@@ -250,9 +264,9 @@ final class Focus {
             int level=near?3:d<=NEAR||eta<=8?2:1;
             String soon=near?"｜很近，"+retreat():"｜約 "+Math.max(1,eta)+" 秒到，"+retreat();
             best=pick(best,new Threat(level,APPROACH,side+"方"+(who.isEmpty()?"敵人":who)+"正過來"+soon,
-                side+(who.isEmpty()?"有人來":who+"來了")+"，"+retreatVoice()));
+                side+(who.isEmpty()?"有人來":who+"來了")+"，"+retreatVoice(),coming>0));
         }
-        if(coming>=2&&(best==null||best.level<3||best.kind==COUNT))best=(new Threat(3,APPROACH,coming+" 名敵人正往你這邊｜"+retreat(),"多名敵人過來，"+retreatVoice()));
+        if(coming>=2&&(best==null||best.level<3||best.kind==COUNT))best=(new Threat(3,APPROACH,coming+" 名敵人正往你這邊｜"+retreat(),"多名敵人過來，"+retreatVoice(),true));
 
         // 規則 B：附近的敵人消失（進霧或草）
         int[] last=prevPixels;
@@ -263,12 +277,13 @@ final class Focus {
             boolean dup=false;for(Gone g:gone)if(dist(g.at,p1)<20){dup=true;break;}
             if(dup)continue;
             MapAlerts.Mark o=MapAlerts.uniqueNeighbor(p1,older);
+            if(o!=null&&MapAlerts.uniqueNeighbor(o,prev)!=p1)o=null;
             boolean toward=(o!=null&&dist(me,o)-d>=3)||(last!=null&&facing(last,p1,me));
             if(d>NEAR+20&&!toward)continue;   // 遠的只管朝我走的
             boolean jungler=jg!=null&&jg.seen>=0&&prevAt-jg.seen<=2500&&Math.hypot(jg.x-p1.x,jg.y-p1.y)<25;
             int i=prev.indexOf(p1);boolean lane=i>=0&&i<prevSince.size()&&prevAt-prevSince.get(i)>=LANE_MS;
             if(lane&&!toward&&!jungler)continue;   // 對線對手退回霧裡，不提醒
-            Gone g=new Gone(p1,now,toward,jungler,label(namer,p,p1));g.lane=lane;g.seen=prevAt;
+            Gone g=new Gone(p1,now,toward,jungler,last==null?"":label(namer,last,p1));g.lane=lane;g.seen=prevAt;
             if(o!=null&&prevAt>olderAt){double secs=(prevAt-olderAt)/1000.0;g.vx=(p1.x-o.x)/secs;g.vy=(p1.y-o.y)/secs;
                 double sp=Math.hypot(g.vx,g.vy);if(sp>MAX_SPEED){g.vx*=MAX_SPEED/sp;g.vy*=MAX_SPEED/sp;}}
             gone.add(g);
@@ -308,7 +323,7 @@ final class Focus {
             }
         }
 
-        if(best!=null&&low&&best.level<3&&best.kind!=FIGHT)best=new Threat(best.level+1,best.kind,"低血量｜"+best.text,best.voice);
+        if(best!=null&&low&&best.level<3&&best.kind!=FIGHT)best=new Threat(best.level+1,best.kind,"低血量｜"+best.text,best.voice,best.approachMotionConfirmed);
 
         // 規則 E：隊友在別處開戰（自己身邊沒事時才報）
         if(lastFight==null||now>=fightUntil)fightAt=null;
@@ -317,10 +332,20 @@ final class Focus {
         else if(lastFight!=null&&now<fightUntil)fight=new Threat(lastFight.level,FIGHT,lastFight.text,lastFight.voice);
         if(fight!=null&&(best==null||best.level<2))best=fight;
 
+        if(best!=null&&best.kind==COUNT){
+            int confirmedNear=0;
+            for(MapAlerts.Mark mark:red){
+                if(dist(me,mark)>NEAR)continue;
+                MapAlerts.Mark prior=MapAlerts.uniqueNeighbor(mark,prev);
+                if(prior!=null&&MapAlerts.uniqueNeighbor(prior,red)==mark)confirmedNear++;
+            }
+            best.enemyCountConfirmed=confirmedNear==enemiesNear;
+        }
+
         // 語音：等級 3 每類 6 秒一次；等級 2 每類 10 秒一次；任兩句至少隔 2.5 秒
         if(best!=null&&now-lastSpoke>=2500){
-            // 2026-12-08 steve：緊急狀況都要語音，等級 2 以上（含敵多我少）一律播
-            boolean say=best.level>=2;
+            // 人數劣勢先顯示文字，紅點都確認後才播放語音。
+            boolean say=best.level>=2&&(best.kind!=COUNT||best.enemyCountConfirmed);
             if(say&&now>=quiet[best.kind]){best.speak=true;quiet[best.kind]=now+(best.level>=3?6000:10000);lastSpoke=now;}
         }
 
@@ -329,9 +354,7 @@ final class Focus {
             int myZone=MapAlerts.zone(me);
             if(myZone<=2)for(MapAlerts.Mark m:red)if(MapAlerts.zone(m)==myZone){int row=namer.row(p,m);if(row>=0&&row<5)laneHits[row]++;}
         }
-        threat=best;shift(red,blue,now);
-        if(prevPixels==null||prevPixels.length!=p.length)prevPixels=new int[p.length];
-        System.arraycopy(p,0,prevPixels,0,p.length);
+        threat=best;shift(red,blue,p,now);
         return best;
     }
     int[] prevPixels;
@@ -378,7 +401,9 @@ final class Focus {
     private boolean lingering(List<MapAlerts.Mark> red,MapAlerts.Mark m,long now){
         int i=red.indexOf(m);return i>=0&&i<since.size()&&now-since.get(i)>=LANE_MS;
     }
-    private void shift(List<MapAlerts.Mark> red,List<MapAlerts.Mark> blue,long now){
+    private void shift(List<MapAlerts.Mark> red,List<MapAlerts.Mark> blue,int[] p,long now){
+        if(prevPixels==null||prevPixels.length!=p.length)prevPixels=new int[p.length];
+        System.arraycopy(p,0,prevPixels,0,p.length);
         older=prev;prev=new ArrayList<>(red);olderAt=prevAt;prevAt=now;olderBlue=prevBlue;prevBlue=new ArrayList<>(blue);
         if(since.size()!=red.size()){since=new ArrayList<>();for(int i=0;i<red.size();i++)since.add(now);}
         prevSince=since;

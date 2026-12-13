@@ -7,6 +7,7 @@ import java.util.List;
 /** Enemy portrait outlines on the standard iQOO mini-map, normalized to 278 x 282. */
 final class MapAlerts {
     static final int W=278,H=282,ANGLES=24;
+    private static final int MIN_RING_HITS=19;
     private static final int[][] RINGS=new int[5][ANGLES];
     static {
         for(int i=0;i<5;i++)for(int a=0;a<ANGLES;a++){
@@ -28,11 +29,14 @@ final class MapAlerts {
     private String alert="";
     List<Mark> detect(int[] pixels){return detect(pixels,false);}
     List<Mark> detect(int[] pixels,boolean ally){
+        int outlinePixels=0;
         for(int i=0;i<outline.length;i++){
             int c=pixels[i],r=(c>>16)&255,g=(c>>8)&255,b=c&255;
             outline[i]=ally ? b>=65 && b-r>=27 && g-r>=13 && b>=g+4
                            : r>=48 && 100*r>135*g+800 && 100*r>122*b+800;
+            if(outline[i])outlinePixels++;
         }
+        if(outlinePixels<MIN_RING_HITS)return List.of();
         List<Mark> candidates=new ArrayList<>();
         for(int y=15;y<H-15;y+=2)for(int x=15;x<W-15;x+=2){
             int center=y*W+x,best=0;
@@ -43,7 +47,7 @@ final class MapAlerts {
                 for(int d:ring)if(outline[center+d])hits++;
                 best=Math.max(best,hits);
             }
-            if(best>=19){
+            if(best>=MIN_RING_HITS){
                 int inside=0;
                 for(int dy=-6;dy<=6;dy+=3)for(int dx=-6;dx<=6;dx+=3)if(outline[center+dy*W+dx])inside++;
                 if(inside<=18)candidates.add(new Mark(x,y,best));
@@ -104,6 +108,9 @@ final class MapAlerts {
         return "";
     }
     private static List<Mark> confirmed(List<Mark> current,List<Mark> previous){
+        // Identical pixels reuse the same detected markers across consecutive frames.
+        if(current==previous)return current;
+        if(current.isEmpty()||previous.isEmpty())return List.of();
         List<Mark> result=new ArrayList<>(),available=new ArrayList<>(previous);
         for(Mark m:current){
             Mark nearest=null;int limit=36*36;
@@ -173,17 +180,23 @@ final class MapAlerts {
     }
     List<Mark> localFriends=java.util.Collections.emptyList(),localFoes=java.util.Collections.emptyList(); final DragonPlan plan=new DragonPlan(); int pitSide,pitLeft; boolean estimated; Jungle jungle; int[] cache; List<Mark> cacheRed,cacheBlue; int voiceZone=-1; private String eventText="";
     private long eventUntil;
+    boolean reusedDetections;
     final Surprise surprise=new Surprise(); boolean urgent; void reset(){surprise.clear();urgent=false;plan.reset();
         java.util.Arrays.fill(laneTracked,false);java.util.Arrays.fill(laneGone,false);java.util.Arrays.fill(entryMark,null);eventUntil=0;
-        older=new ArrayList<>();olderAt=0;previousAllies.clear();previous.clear();previousAt=-10000;expires=0;alert="";
+        // Keep the pixel buffer allocated, but invalidate the detections.
+        cacheRed=null;cacheBlue=null;reusedDetections=false;
+        localFriends=List.of();localFoes=List.of();voiceZone=-1;
+        older=List.of();olderAt=0;previousAllies=List.of();previous=List.of();previousAt=-10000;expires=0;alert="";
         java.util.Arrays.fill(active,false);java.util.Arrays.fill(lastSeen,0);
     }
     String update(int[] pixels,long now){return update(pixels,now,"");}
     String update(int[] pixels,long now,String objective){return update(pixels,now,objective,objective);}
     String update(int[] pixels,long now,String upper,String lower){
         voiceZone=-1; if(now-previousAt>3500)reset();
-        boolean same=cache!=null&&java.util.Arrays.equals(cache,pixels); List<Mark> marks=same?cacheRed:detect(pixels);
-        List<Mark> allies=same?cacheBlue:detect(pixels,true);if(!same){if(cache==null)cache=new int[pixels.length];System.arraycopy(pixels,0,cache,0,pixels.length);cacheRed=marks;cacheBlue=allies;}
+        boolean same=cacheRed!=null&&java.util.Arrays.equals(cache,pixels);
+        reusedDetections=same;
+        List<Mark> marks=same?cacheRed:detect(pixels);
+        List<Mark> allies=same?cacheBlue:detect(pixels,true);if(!same){if(cache==null||cache.length!=pixels.length)cache=new int[pixels.length];System.arraycopy(pixels,0,cache,0,pixels.length);cacheRed=marks;cacheBlue=allies;}
         urgent=surprise.scan(marks,pixels,now); List<Mark> foes=confirmed(marks,previous),friends=confirmed(allies,previousAllies);
         localFriends=friends;localFoes=foes;previousAllies=allies; if(jungle!=null){jungle.track(pixels,foes,now);jungle.field.position(friends,foes);jungle.field.wave(pixels,now);}
         plan.assess(pitSide,pitLeft,estimated,friends,foes,jungle!=null && jungle.nearPit); String event=liveEvents(marks,foes,now,upper,lower);

@@ -172,6 +172,27 @@ class Names implements AutoCloseable {
             return out.toString();
         }catch(Exception e){return "";}
     }
+    /** Parses existing scoreboard OCR output; never invents a role for an unrecognized hero. */
+    String composition(String boardReport){
+        if(boardReport==null)return "";
+        String[] lines=boardReport.split("\\n");
+        String[] ally=null,enemy=null;
+        for(String line:lines){
+            if(line.startsWith("我方　"))ally=line.substring(3).split("、",-1);
+            if(line.startsWith("敵方　"))enemy=line.substring(3).split("、",-1);
+        }
+        if(ally==null||enemy==null)return "";
+        String[] ar=new String[5],er=new String[5];
+        if(ally.length!=5||enemy.length!=5)return "";
+        for(int i=0;i<5;i++){
+            ar[i]=roleOf(ally[i]);er[i]=roleOf(enemy[i]);
+        }
+        return TeamComposition.analyze(ar,er).text;
+    }
+    String roleOf(String champion){
+        if(champion==null||!roles.has(champion))return "";
+        return roles.optJSONArray(champion)==null?"":roles.optJSONArray(champion).optString(0,"");
+    }
     public void close(){ocr.close();close.recycle();tab.recycle();vs.recycle();}
 }
 

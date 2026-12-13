@@ -54,6 +54,8 @@ public class FocusTest {
         Focus f=new Focus();
         Focus.Threat t=f.update(List.of(m(180,150)),List.of(),p,1000,null,false,null,-1);
         assertNotNull(t);assertEquals(0,t.kind);assertEquals(2,t.level);
+        assertFalse(t.approachMotionConfirmed);
+        assertTrue(ThreatConfidence.labelFor(t,null,List.of(),List.of()).contains("依方向箭頭推估"));
         assertTrue(t.text,t.text.startsWith("右方"));
         int[] q=withRing(120,150);enemy(q,180,150,0);   // 背對我
         assertNull(new Focus().update(List.of(m(180,150)),List.of(),q,1000,null,false,null,-1));
@@ -75,9 +77,57 @@ public class FocusTest {
         assertEquals(0,t.kind);
         assertTrue(t.text,t.text.startsWith("右方"));
         assertTrue(t.level==3&&t.speak);
+        assertTrue(t.approachMotionConfirmed);
+        assertTrue(ThreatConfidence.labelFor(t,null,List.of(),List.of()).contains("連續畫面確認逼近"));
         // 6 秒內同類不再播語音
         Focus.Threat again=f.update(List.of(m(150,150)),List.of(),p,3100,null,false,null,303);
         assertNotNull(again);assertFalse(again.speak);
+    }
+
+    @Test public void approachRequiresTheSameMarkerAcrossAllThreeFrames(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        f.update(List.of(m(210,150)),List.of(),p,1000,null,false,null,-1);
+        f.update(List.of(m(180,150),m(214,150)),List.of(),p,1700,null,false,null,-1);
+        Focus.Threat result=f.update(List.of(m(170,150)),List.of(),p,2400,null,false,null,-1);
+        assertTrue(result==null||result.kind!=Focus.APPROACH);
+    }
+
+    @Test public void confirmedApproachWinsOverAnEquallySevereCount(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        MapAlerts.Mark stationary=m(120,210);
+        f.update(List.of(m(190,150),stationary),List.of(),p,1000,null,false,null,-1);
+        Focus.Threat count=f.update(List.of(m(180,150),stationary),List.of(),p,1700,null,false,null,-1);
+        assertEquals(Focus.COUNT,count.kind);
+        assertEquals(3,count.level);
+        Focus.Threat approach=f.update(List.of(m(165,150),stationary),List.of(),p,2400,null,false,null,-1);
+        assertEquals(Focus.APPROACH,approach.kind);
+        assertEquals(3,approach.level);
+        assertTrue(approach.approachMotionConfirmed);
+    }
+
+    @Test public void skippedThreatAnalysisStillKeepsPixelsAlignedWithMarkers(){
+        Focus f=new Focus();
+        f.update(List.of(),List.of(),withRing(120,150),1000,null,false,null,-1);
+        int[] base=withRing(25,258);
+        MapAlerts.Mark foe=m(40,230);
+        assertNull(f.update(List.of(foe),List.of(),base,1700,null,false,null,-1));
+        assertArrayEquals(base,f.prevPixels);
+        assertNotSame(base,f.prevPixels);
+    }
+
+    @Test public void skippedThreatAnalysisDoesNotInheritAnUnrelatedMarkersAge(){
+        Focus f=new Focus();
+        f.update(List.of(m(180,150)),List.of(),withRing(120,150),1000,null,false,null,-1);
+        assertEquals(List.of(1000L),f.prevSince);
+        assertNull(f.update(List.of(m(40,230)),List.of(),withRing(25,258),1700,null,false,null,-1));
+        assertEquals(List.of(1700L),f.prevSince);
+    }
+
+    @Test public void onePreviousMarkerCannotGiveItsAgeToTwoCurrentEnemies(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        f.update(List.of(m(180,150)),List.of(),p,1000,null,false,null,-1);
+        f.update(List.of(m(175,150),m(198,150)),List.of(),p,1700,null,false,null,-1);
+        assertEquals(List.of(1000L,1700L),f.prevSince);
     }
 
     @Test public void standingEnemyIsNotApproach(){
@@ -96,6 +146,64 @@ public class FocusTest {
         t=f.update(List.of(m(160,140),m(150,180)),List.of(m(120,150),m(100,130),m(90,170)),p,1000,null,false,null,-1);
         assertNull(t);
         assertEquals(2,f.alliesNear);
+    }
+
+    @Test public void outnumberedVoiceWaitsUntilTheFullCountIsConfirmed(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        MapAlerts.Mark first=m(160,140),second=m(150,180);
+        List<MapAlerts.Mark> both=List.of(first,second);
+        f.update(List.of(first),List.of(),p,1000,null,false,null,-1);
+        Focus.Threat provisional=f.update(both,List.of(),p,1700,null,false,null,-1);
+        assertEquals(Focus.COUNT,provisional.kind);
+        assertFalse(provisional.enemyCountConfirmed);
+        assertFalse(provisional.speak);
+        Focus.Threat confirmed=f.update(both,List.of(),p,2400,null,false,null,-1);
+        assertEquals(Focus.COUNT,confirmed.kind);
+        assertTrue(confirmed.enemyCountConfirmed);
+        assertTrue(confirmed.speak);
+        Focus.Threat coolingDown=f.update(both,List.of(),p,3100,null,false,null,-1);
+        assertTrue(coolingDown.enemyCountConfirmed);
+        assertFalse(coolingDown.speak);
+        assertFalse(f.update(both,List.of(),p,9000,null,false,null,-1).speak);
+        assertTrue(f.update(both,List.of(),p,9700,null,false,null,-1).speak);
+    }
+
+    @Test public void ambiguousMatchesDoNotConfirmTheEnemyCount(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        List<MapAlerts.Mark> ambiguous=List.of(m(170,140),m(170,160));
+        List<MapAlerts.Mark> stable=List.of(m(160,150),m(180,150));
+        f.update(ambiguous,List.of(),p,1000,null,false,null,-1);
+        Focus.Threat unresolved=f.update(stable,List.of(),p,1700,null,false,null,-1);
+        assertEquals(Focus.COUNT,unresolved.kind);
+        assertFalse(unresolved.enemyCountConfirmed);
+        assertFalse(unresolved.speak);
+        Focus.Threat confirmed=f.update(stable,List.of(),p,2400,null,false,null,-1);
+        assertTrue(confirmed.enemyCountConfirmed);
+        assertTrue(confirmed.speak);
+    }
+
+    @Test public void vanishedEnemyIdentityComesFromTheLastVisibleFrame(){
+        Focus f=new Focus();
+        f.enemyNames[0]="測試英雄";
+        int[] visible=withRing(120,150),hidden=withRing(120,150);
+        visible[0]=0xff123456;
+        f.update(List.of(m(180,150)),List.of(),visible,1000,null,false,null,-1);
+        Focus.Threat threat=f.update(List.of(),List.of(),hidden,1700,null,false,
+            (pixels,mark)->pixels[0]==0xff123456?0:-1,-1);
+        assertNotNull(threat);
+        assertEquals(Focus.VANISH,threat.kind);
+        assertTrue(threat.text.startsWith("測試英雄"));
+    }
+
+    @Test public void vanishedEnemyDoesNotBorrowAnotherMarkersMotion(){
+        Focus f=new Focus();int[] p=withRing(120,150);
+        f.update(List.of(m(210,150)),List.of(),p,1000,null,false,null,-1);
+        MapAlerts.Mark vanished=m(180,150);
+        f.update(List.of(vanished,m(214,150)),List.of(),p,1700,null,false,null,-1);
+        f.update(List.of(),List.of(),p,2400,null,false,null,-1);
+        Focus.Gone track=f.gone.stream().filter(g->g.at==vanished).findFirst().orElseThrow();
+        assertFalse(track.toward);
+        assertNull(Focus.predict(track,2400));
     }
 
     @Test public void vanishedEnemyTowardMe(){
