@@ -4,6 +4,7 @@ from tkinter import ttk,filedialog,messagebox
 import time,threading,queue,os,subprocess,base64,collections,uuid
 from PIL import Image,ImageTk
 from engine import *
+from build_advice import advice as build_advice,main_role,voice as build_voice
 from adb_capture import adb_devices,adb_command,phone_frame
 cv.setNumThreads(2)
 HOME=Path(os.getenv('LOCALAPPDATA',str(Path.home())))/'RiftCoachPC'
@@ -72,7 +73,7 @@ def capture(path,stop,q,settings):
 class App:
  def __init__(self,r):
   self.stream=None;self.prevstamp=0;self.shown=0;self.fpsStart=time.monotonic();self.fps=0;self.previewing=False
-  self.r=r;r.title('激鬥峽谷戰術輔助  /  PC 1.3');r.geometry('1120x765');r.minsize(890,640);r.configure(bg='#101d29')
+  self.r=r;r.title('激鬥峽谷戰術輔助  /  PC 1.4');r.geometry('1120x830');r.minsize(890,700);r.configure(bg='#101d29')
   self.q=queue.Queue();self.stop=threading.Event();self.running=False;self.tts=None;self.frame=0
   self.rows=json.loads(DB.read_text(encoding='utf8')) if DB.exists() else []
   self.status=tk.StringVar(value='待命　｜　選擇影片或連接手機。只在按下開始後取樣。')
@@ -88,6 +89,14 @@ class App:
   for name,choices,width in [('我方英雄',sorted(roles),12),('主要對手',sorted(roles),12),('龍坑',['未指定','上半河道','下半河道'],10)]:
    label(bar,name);w=ttk.Combobox(bar,values=choices,width=width);w.pack(side='left');self.inputs.append(w)
   self.inputs[2].configure(state='readonly');self.inputs[2].current(0);label(bar,'龍出生分秒');self.due=ttk.Entry(bar,width=7);self.due.pack(side='left');label(bar,'留空估 6:00',9)
+  foes=panel(r);label(foes,'敵方 5 人');self.foes=[]
+  for i in range(5):
+   w=ttk.Combobox(foes,values=sorted(roles),width=9);w.pack(side='left',padx=2);self.foes.append(w)
+   w.bind('<KeyRelease>',lambda e,w=w:self.filter(w));w.bind('<<ComboboxSelected>>',lambda e:self.advise());w.bind('<FocusOut>',lambda e:self.advise())
+  btn(foes,'出裝建議（唸出來）',lambda:self.advise(True));btn(foes,'清空敵方',self.clearfoes)
+  self.buildtip=tk.Label(r,text='在讀取畫面看到敵方 5 隻英雄後選好（可打字搜尋），就會依陣容給出裝建議。',anchor='w',justify='left',bg='#101d29',fg='#ffd479',font=('Microsoft JhengHei',11),padx=19)
+  self.buildtip.pack(fill='x')
+  self.inputs[0].bind('<<ComboboxSelected>>',lambda e:self.advise())
   tk.Label(r,textvariable=self.status,anchor='w',bg='#193346',fg='#adeade',padx=16,pady=6).pack(fill='x')
   opts=panel(r);self.follow=tk.BooleanVar(value=True);self.audio=tk.BooleanVar(value=True);self.focus=tk.BooleanVar(value=True)
   for title,opt in [('即時畫面／跟隨最新',self.follow),('只看我的英雄',self.focus),('USB 突襲語音',self.audio)]:
@@ -106,6 +115,24 @@ class App:
   for a in self.rows:self.box.insert('end',self.title(a))
   if self.rows:self.box.selection_set(0);self.show()
   self.pic.bind('<Configure>',lambda e:self.paint());r.after(150,self.poll);r.protocol('WM_DELETE_WINDOW',self.close)
+ def filter(self,w):
+  typed=w.get().strip()
+  w.configure(values=[n for n in sorted(roles) if typed in n] if typed else sorted(roles))
+  if typed in roles:self.advise()
+ def clearfoes(self):
+  for w in self.foes:w.set('');w.configure(values=sorted(roles))
+  self.advise()
+ def advise(self,speak=False):
+  hero=self.inputs[0].get().strip()
+  names=[w.get().strip() for w in self.foes]
+  names=[n for n in names if n in roles]
+  lines=build_advice(main_role(hero,roles),names,roles)
+  if not lines:
+   self.buildtip.config(text='出裝建議：至少選 3 隻敵方英雄（目前 %d 隻）。'%len(names));return
+  self.buildtip.config(text='\n'.join(lines))
+  if speak:
+   if self.tts and self.tts.poll() is None:self.tts.terminate()
+   self.tts=say(build_voice(lines))
  def select(self,event):
   self.follow.set(False);self.show()
  def preview(self):

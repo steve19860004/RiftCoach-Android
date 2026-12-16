@@ -20,9 +20,11 @@
 使用 JDK 21、Gradle 8.10.2、Android SDK 35，在專案根目錄執行 gradle assembleDebug。最低 Android 11。自行建置使用不同簽章，無法直接覆蓋現有版本。
 
 
-## 電腦版（PC 1.3）
+## 電腦版（PC 1.4）
 
 [下載電腦版（RiftCoachPC.zip）](https://github.com/steve19860004/RiftCoach-Android/releases/latest/download/RiftCoachPC.zip)：Windows 用 USB（ADB）讀手機畫面，即時突襲提醒（同一套「只看我的英雄」規則、Windows 中文語音）與對戰復盤。原始碼在 `pc/`，安裝步驟見 `pc/使用說明.txt`。需要 Python 3、Android Platform Tools，手機開 USB 偵錯。與手機 App 分開執行。
+
+PC 1.4 新增出裝建議：在「敵方 5 人」選好敵方英雄（可打字搜尋），依陣容建議魔抗／護甲、重傷、穿甲與韌性鞋，可用 Windows 語音唸出。規則與手機版 3.6 相同。
 
 ## 3.6 明確戰略指令＋依陣容出裝建議
 
