@@ -6,14 +6,17 @@ from PIL import Image,ImageTk
 from engine import *
 from build_advice import advice as build_advice,main_role,voice as build_voice
 from adb_capture import adb_devices,adb_command,phone_frame
+from announce import Announcer,make_tone,gray
 cv.setNumThreads(2)
 HOME=Path(os.getenv('LOCALAPPDATA',str(Path.home())))/'RiftCoachPC'
 HOME.mkdir(exist_ok=True)
 DB=HOME/'events.json'
+TONE=HOME/'alert.wav'
+if not TONE.exists():make_tone(TONE)
 def write(rows):
  tmp=HOME/'events.tmp';tmp.write_text(json.dumps(rows,ensure_ascii=False),encoding='utf8');tmp.replace(DB)
-def say(s):
- code="""Add-Type -AssemblyName System.Speech
+def say(s,tone=False):
+ code=("(New-Object Media.SoundPlayer '"+str(TONE).replace("'","''")+"').PlaySync()\n" if tone else '')+"""Add-Type -AssemblyName System.Speech
 $v=New-Object System.Speech.Synthesis.SpeechSynthesizer
 $v.SelectVoice('Microsoft Hanhan Desktop')
 $v.Speak('"""+s.replace("'","''")+"')"
@@ -50,6 +53,7 @@ def capture(path,stop,q,settings):
    th=eng.focus.threat if eng.use_focus else None
    if not path or idx%(step*5)==0 or th:q.put(('status',tm(t)+'　'+('⚠ ' if th and th.level>=2 else '')+msg))
    if th and th.speak and not path:q.put(('alert',th))
+   if not path:q.put(('tick',(th.level if th else 0,gray(im))))
    if row:
     thumb=cv.resize(im,(990,450),interpolation=cv.INTER_AREA)
     frames.append((t,cv.imencode('.jpg',thumb,[cv.IMWRITE_JPEG_QUALITY,84])[1].tobytes()))
@@ -73,8 +77,8 @@ def capture(path,stop,q,settings):
 class App:
  def __init__(self,r):
   self.stream=None;self.prevstamp=0;self.shown=0;self.fpsStart=time.monotonic();self.fps=0;self.previewing=False
-  self.r=r;r.title('激鬥峽谷戰術輔助  /  PC 1.4');r.geometry('1120x830');r.minsize(890,700);r.configure(bg='#101d29')
-  self.q=queue.Queue();self.stop=threading.Event();self.running=False;self.tts=None;self.frame=0
+  self.r=r;r.title('激鬥峽谷戰術輔助  /  PC 1.5');r.geometry('1120x830');r.minsize(890,700);r.configure(bg='#101d29')
+  self.q=queue.Queue();self.stop=threading.Event();self.running=False;self.voice=Announcer(say);self.frame=0
   self.rows=json.loads(DB.read_text(encoding='utf8')) if DB.exists() else []
   self.status=tk.StringVar(value='待命　｜　選擇影片或連接手機。只在按下開始後取樣。')
   def panel(root):
@@ -99,7 +103,7 @@ class App:
   self.inputs[0].bind('<<ComboboxSelected>>',lambda e:self.advise())
   tk.Label(r,textvariable=self.status,anchor='w',bg='#193346',fg='#adeade',padx=16,pady=6).pack(fill='x')
   opts=panel(r);self.follow=tk.BooleanVar(value=True);self.audio=tk.BooleanVar(value=True);self.focus=tk.BooleanVar(value=True)
-  for title,opt in [('即時畫面／跟隨最新',self.follow),('只看我的英雄',self.focus),('USB 突襲語音',self.audio)]:
+  for title,opt in [('即時畫面／跟隨最新',self.follow),('只看我的英雄',self.focus),('USB 語音提醒',self.audio)]:
    tk.Checkbutton(opts,text=title,variable=opt,fg='#e3eff5',bg='#101d29',selectcolor='#193346',activebackground='#193346',activeforeground='white').pack(side='left')
   label(opts,'英雄、對手和龍坑請在開始前指定。點左側回看，勾選即時畫面返回。',10)
   self.liveinfo=label(opts,'',10,'#66e3ca');r.after(20,self.preview)
@@ -130,9 +134,8 @@ class App:
   if not lines:
    self.buildtip.config(text='出裝建議：至少選 3 隻敵方英雄（目前 %d 隻）。'%len(names));return
   self.buildtip.config(text='\n'.join(lines))
-  if speak:
-   if self.tts and self.tts.poll() is None:self.tts.terminate()
-   self.tts=say(build_voice(lines))
+  if speak:self.voice.manual(build_voice(lines))
+  return lines
  def select(self,event):
   self.follow.set(False);self.show()
  def preview(self):
@@ -169,6 +172,9 @@ class App:
    m,s=map(int,(d or '0:00').split(':'));assert 0<=m<=90 and 0<=s<60
   except Exception:self.status.set('請用分:秒，例如 10:45');return
   self.follow.set(True);self.running=True;self.stop.clear();self.status.set('正在分析…')
+  if not p:
+   self.voice=Announcer(say);lines=self.advise()
+   if lines:self.voice.tip(build_voice(lines))
   self.worker=threading.Thread(target=capture,args=(p,self.stop,self.q,(hero.get(),foe.get(),max(0,side.current()),60*m+s,self.focus.get())),daemon=True);self.worker.start()
  def poll(self):
   while not self.q.empty():
@@ -177,9 +183,10 @@ class App:
    elif typ=='stream':self.stream=a
    elif typ=='end':self.stream=None;self.running=False
    elif typ=='alert':
-    if self.audio.get():
-     if self.tts and self.tts.poll() is None:self.tts.terminate()
-     self.tts=say(a.voice)
+    if self.audio.get():self.voice.threat(a)
+   elif typ=='tick':
+    self.voice.seen(a[0])
+    if self.audio.get():self.voice.tick(a[1])
    else:
     self.rows.insert(0,a);self.box.insert(0,self.title(a))
     if len(self.rows)>100:
@@ -216,8 +223,7 @@ class App:
  def speak(self):
   a=self.current()
   if a:
-   if self.tts and self.tts.poll() is None:self.tts.terminate()
-   self.tts=say(a['snap']+'。'+a['trend']+a['advice']+a['heroTip'])
+   self.voice.manual(a['snap']+'。'+a['trend']+a['advice']+a['heroTip'])
  def clear(self):
   if self.running:self.status.set('請先停止取樣');return
   if not messagebox.askyesno('清除紀錄','刪除本機教練的全部戰例、畫面及標記？'):return
@@ -227,7 +233,7 @@ class App:
   self.rows=[];write([]);self.box.delete(0,'end');self.pic.config(image='',text='已清除');self.text.delete('1.0','end')
  def close(self):
   self.stop.set()
-  if self.tts and self.tts.poll() is None:self.tts.terminate()
+  self.voice.stop()
   if self.running:self.status.set('正在儲存…');self.r.after(300,self.close)
   else:self.r.destroy()
 if __name__=='__main__':
