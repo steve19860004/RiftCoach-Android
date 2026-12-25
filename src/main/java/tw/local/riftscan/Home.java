@@ -23,6 +23,8 @@ public class Home extends Activity {
         label(p,"自動擷取時，開記分板停留數秒，關閉後查看提示。復盤根據取樣規則整理，血量、兵線、復活與裝備格皆為估算。打開記分板可更新兩坑倒數及你的英雄。按住浮窗文字即可拖曳，放開會記住位置。",17);
         Button settings=new Button(this);settings.setText("開啟無障礙設定");p.addView(settings);
         settings.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        Button box=new Button(this);box.setText("黑盒子・自動恢復（無障礙常被關請開這個）");p.addView(box);
+        box.setOnClickListener(v->tw.local.blackbox.BlackBox.open(this));
                 CheckBox voice=new CheckBox(this);voice.setText("中文語音提醒（離線）");
         voice.setChecked(getSharedPreferences("scan",0).getBoolean("voice",true));p.addView(voice);
         voice.setOnCheckedChangeListener((v,on)->getSharedPreferences("scan",0).edit().putBoolean("voice",on).apply());

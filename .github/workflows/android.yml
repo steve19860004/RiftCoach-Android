@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: [main]
+    branches: [ main, blackbox ]   # blackbox＝測試分支：只編譯，不發佈
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -38,6 +38,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: unit-tests
           path: build/reports/tests/testDebugUnitTest/
       - name: Package debug APK
@@ -48,7 +49,27 @@ jobs:
           sha256sum RiftCoach-debug.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: RiftCoach-debug-${{ github.run_number }}
           path: dist/
           if-no-files-found: error
-
+      # 測試分支：用正式簽章再編一份，手機可以直接覆蓋安裝（不發佈）
+      - name: Signed test APK
+        if: github.ref == 'refs/heads/blackbox'
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_STORE_FILE: ${{ runner.temp }}/release.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          echo "$SIGNING_KEYSTORE_B64" | base64 -d > "$SIGNING_STORE_FILE"
+          gradle --no-daemon assembleRelease
+          cp build/outputs/apk/release/*.apk RiftCoach.apk
+          rm -f "$SIGNING_STORE_FILE"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/blackbox'
+        with:
+          name: RiftCoach
+          retention-days: 3
+          path: RiftCoach.apk
